@@ -129,20 +129,35 @@ func TestGanzeRunde(t *testing.T) {
 	if fmt.Sprint(b.Frage.Verteilung, b.Frage.AllesRichtig, b.Geantwortet) != "[1 0 1 0] 1 2" {
 		t.Errorf("%+v", b.Frage)
 	}
-	if v, _ := anna.live("/api/schueler/live", jede); !*v.WarRichtig {
+	if v, _ := anna.live("/api/schueler/live", jede); !*v.WarRichtig || v.Plus != punkteRichtig {
 		t.Error("Anna lag richtig")
 	}
 
-	lehrer.weiter() // Frage 2
 	lehrer.weiter()
-	lehrer.weiter() // Frage 3 mit mehreren richtigen
-	anna.soll(200, "/api/schueler/antwort", `{"frage":2,"wahl":[2,0]}`)
-	ben.soll(200, "/api/schueler/antwort", `{"frage":2,"wahl":[0]}`)
-	for range 6 {
+	if v, _ := ben.live("/api/beamer/live", jede); v.Phase != phaseZwischenstand || len(v.Rangliste) != 2 || v.Rangliste[0].Name != "Anna" {
+		t.Errorf("%+v", v)
+	}
+	if v, _ := ben.live("/api/schueler/live", jede); v.Ich == nil || v.Ich.Platz != 2 {
+		t.Errorf("%+v", v.Ich)
+	}
+	for range 4 { // Frage 2 bis zum Zwischenstand, dann Frage 3 mit mehreren richtigen
 		lehrer.weiter()
 	}
+	anna.soll(200, "/api/schueler/antwort", `{"frage":2,"wahl":[2,0]}`)
+	ben.soll(200, "/api/schueler/antwort", `{"frage":2,"wahl":[0]}`)
+	for range 7 { // bis zur Auflösung von Frage 5
+		lehrer.weiter()
+	}
+	if v, _ := lehrer.live("/api/lehrkraft/live", jede); v.Phase != phaseAufloesung || v.NaechsterPlatz != 1 {
+		t.Errorf("%+v", v)
+	}
+	lehrer.weiter()
+	if v, _ := anna.live("/api/schueler/live", jede); v.Phase != phaseSiegerehrung || v.Ich != nil {
+		t.Errorf("%+v", v)
+	}
+	lehrer.weiter()
 	e, _ := lehrer.live("/api/lehrkraft/live", jede)
-	if e.Phase != phaseEnde || *e.Teilnehmer[0].Richtig != 2 || *e.Teilnehmer[1].Richtig != 0 {
+	if e.Phase != phaseEnde || e.Rangliste[0].Richtig != 2 || e.Rangliste[0].Punkte != 2*punkteRichtig || e.Rangliste[1].Punkte != 0 {
 		t.Errorf("%+v", e)
 	}
 	lehrer.soll(200, "/api/lehrkraft/beenden", `{}`)

@@ -8,30 +8,81 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
 )
 
-//go:embed beispiele/*.txt
+//go:embed beispiele
 var beispiele embed.FS
 
 const (
 	typAuswahl    = "auswahl"
 	typWahrFalsch = "wahr-falsch"
+	typSchaetzen  = "schaetzen"
+	typText       = "text"
 	maxAntworten  = 6
+	bilderOrdner  = "bilder" // im Quiz-Ordner
 )
 
 type Frage struct {
 	Typ       string
 	Text      string
+	Bild      string // Dateiname im Ordner bilder, sonst leer
 	Antworten []string
 	Richtig   []int // aufsteigend, ab 0
+
+	// Schätzfrage. Ohne Toleranz bekommt den Punkt, wer am nächsten dran ist.
+	Zahl     float64
+	Toleranz *float64
+	Einheit  string
+
+	Loesungen []string // eingetippte Antwort: alles, was als richtig gilt
+	Notizen   []string // Zeilen mit #, damit der Editor sie nicht verliert
 }
 
 type Quiz struct {
-	Titel  string
-	Fragen []Frage
+	Titel   string
+	Notizen []string
+	Fragen  []Frage
+}
+
+func wahrFalsch(f *Frage, wahr bool) {
+	f.Typ, f.Antworten, f.Richtig = typWahrFalsch, []string{"Wahr", "Falsch"}, []int{1}
+	if wahr {
+		f.Richtig = []int{0}
+	}
+}
+
+// pruefen gilt für Textdateien und für den Editor.
+func (f *Frage) pruefen() error {
+	if f.Typ != typSchaetzen && (f.Toleranz != nil || f.Einheit != "") {
+		return errors.New("„Toleranz:“ und „Einheit:“ gehören zu einer Schätzfrage mit „Schätzen:“")
+	}
+	if f.Bild != "" && !bildnameGueltig(f.Bild) {
+		return fmt.Errorf("Bei „Bild:“ steht nur der Name einer Datei aus dem Ordner %s", bilderOrdner)
+	}
+	switch f.Typ {
+	case "":
+		return errors.New("Zu dieser Frage fehlen die Antworten")
+	case typAuswahl:
+		if len(f.Antworten) < 2 {
+			return errors.New("Diese Frage braucht mindestens zwei Antworten")
+		}
+		if len(f.Richtig) == 0 {
+			return errors.New("Bei dieser Frage ist keine Antwort mit + als richtig markiert")
+		}
+	case typSchaetzen:
+		if f.Toleranz != nil && *f.Toleranz < 0 {
+			return errors.New("Die Toleranz darf nicht negativ sein")
+		}
+	}
+	return nil
+}
+
+func bildnameGueltig(name string) bool {
+	return !strings.HasPrefix(name, ".") && !strings.ContainsAny(name, `/\:`) && filepath.IsLocal(name)
 }
 
 // quizLesen liest das Textformat:
@@ -45,6 +96,15 @@ type Quiz struct {
 //	Frage: Rom liegt in Italien.
 //	Wahr
 //
+//	Frage: Wie hoch ist der Eiffelturm?
+//	Schätzen: 330
+//	Toleranz: 20
+//	Einheit: m
+//
+//	Frage: Welches Bauwerk ist das?
+//	Bild: turm.jpg
+//	Lösung: Eiffelturm
+//
 // „+“ steht vor richtigen, „-“ vor falschen Antworten. Zeilen mit „#“ sind Notizen.
 func quizLesen(roh []byte) (*Quiz, error) {
 	roh = bytes.TrimPrefix(roh, []byte("\xef\xbb\xbf"))
@@ -53,21 +113,14 @@ func quizLesen(roh []byte) (*Quiz, error) {
 	}
 	q := &Quiz{}
 	var frage *Frage
+	var notizen []string
 	anfang := 0
 	abschliessen := func() error {
 		if frage == nil {
 			return nil
 		}
-		if frage.Typ == "" {
-			return fmt.Errorf("Zeile %d: Zu dieser Frage fehlen die Antworten", anfang)
-		}
-		if frage.Typ == typAuswahl {
-			if len(frage.Antworten) < 2 {
-				return fmt.Errorf("Zeile %d: Diese Frage braucht mindestens zwei Antworten", anfang)
-			}
-			if len(frage.Richtig) == 0 {
-				return fmt.Errorf("Zeile %d: Bei dieser Frage ist keine Antwort mit + als richtig markiert", anfang)
-			}
+		if err := frage.pruefen(); err != nil {
+			return fmt.Errorf("Zeile %d: %w", anfang, err)
 		}
 		q.Fragen = append(q.Fragen, *frage)
 		frage = nil
@@ -75,53 +128,103 @@ func quizLesen(roh []byte) (*Quiz, error) {
 	}
 	for i, zeile := range strings.Split(string(roh), "\n") {
 		nr := i + 1
+		fehler := func(text string, werte ...any) error {
+			return fmt.Errorf("Zeile %d: "+text, append([]any{nr}, werte...)...)
+		}
 		zeile = strings.TrimSpace(zeile)
-		if zeile == "" || strings.HasPrefix(zeile, "#") {
+		if zeile == "" {
 			continue
 		}
-		klein := strings.ToLower(zeile)
-		switch {
-		case strings.HasPrefix(klein, "titel:"):
-			q.Titel = strings.TrimSpace(zeile[len("titel:"):])
-		case strings.HasPrefix(klein, "frage:"):
+		if zeile[0] == '#' {
+			notizen = append(notizen, zeile)
+			continue
+		}
+		schluessel, wert := strings.ToLower(zeile), ""
+		if zeile[0] == '+' || zeile[0] == '-' {
+			schluessel, wert = zeile[:1], strings.TrimSpace(zeile[1:])
+		} else if vorn, hinten, ok := strings.Cut(zeile, ":"); ok {
+			schluessel, wert = strings.ToLower(strings.TrimSpace(vorn))+":", strings.TrimSpace(hinten)
+		}
+		switch schluessel {
+		case "titel:":
+			q.Titel = wert
+			q.Notizen, notizen = append(q.Notizen, notizen...), nil
+			continue
+		case "frage:":
 			if err := abschliessen(); err != nil {
 				return nil, err
 			}
-			frage, anfang = &Frage{Text: strings.TrimSpace(zeile[len("frage:"):])}, nr
-			if frage.Text == "" {
-				return nil, fmt.Errorf("Zeile %d: Hier fehlt der Text der Frage", nr)
+			if wert == "" {
+				return nil, fehler("Hier fehlt der Text der Frage")
 			}
-		case frage == nil:
-			return nil, fmt.Errorf("Zeile %d: Hier wird „Titel:“ oder „Frage:“ erwartet", nr)
-		case zeile[0] == '+' || zeile[0] == '-':
-			if frage.Typ == typWahrFalsch {
-				return nil, fmt.Errorf("Zeile %d: Bei Wahr/Falsch gibt es keine weiteren Antworten", nr)
+			frage, anfang = &Frage{Text: wert, Notizen: notizen}, nr
+			notizen = nil
+			continue
+		}
+		if frage == nil {
+			return nil, fehler("Hier wird „Titel:“ oder „Frage:“ erwartet")
+		}
+		frage.Notizen, notizen = append(frage.Notizen, notizen...), nil
+		// Jede Frage hat genau eine Art von Antworten
+		schonAntworten := fehler("Diese Frage hat schon Antworten")
+		switch schluessel {
+		case "+", "-":
+			if frage.Typ != "" && frage.Typ != typAuswahl {
+				return nil, schonAntworten
 			}
-			text := strings.TrimSpace(zeile[1:])
-			if text == "" {
-				return nil, fmt.Errorf("Zeile %d: Hier fehlt der Text der Antwort", nr)
+			if wert == "" {
+				return nil, fehler("Hier fehlt der Text der Antwort")
 			}
 			if len(frage.Antworten) == maxAntworten {
-				return nil, fmt.Errorf("Zeile %d: Mehr als %d Antworten gehen nicht", nr, maxAntworten)
+				return nil, fehler("Mehr als %d Antworten gehen nicht", maxAntworten)
 			}
 			frage.Typ = typAuswahl
-			if zeile[0] == '+' {
+			if schluessel == "+" {
 				frage.Richtig = append(frage.Richtig, len(frage.Antworten))
 			}
-			frage.Antworten = append(frage.Antworten, text)
-		case klein == "wahr" || klein == "falsch":
+			frage.Antworten = append(frage.Antworten, wert)
+		case "wahr", "falsch":
 			if frage.Typ != "" {
-				return nil, fmt.Errorf("Zeile %d: Diese Frage hat schon Antworten", nr)
+				return nil, schonAntworten
 			}
-			frage.Typ = typWahrFalsch
-			frage.Antworten = []string{"Wahr", "Falsch"}
-			frage.Richtig = []int{0}
-			if klein == "falsch" {
-				frage.Richtig = []int{1}
+			wahrFalsch(frage, schluessel == "wahr")
+		case "schätzen:", "schaetzen:":
+			if frage.Typ != "" {
+				return nil, schonAntworten
 			}
+			zahl, err := zahlLesen(wert)
+			if err != nil {
+				return nil, fehler("%w", err)
+			}
+			frage.Typ, frage.Zahl = typSchaetzen, zahl
+		case "toleranz:":
+			zahl, err := zahlLesen(wert)
+			if err != nil {
+				return nil, fehler("%w", err)
+			}
+			frage.Toleranz = &zahl
+		case "einheit:":
+			frage.Einheit = wert
+		case "lösung:", "loesung:":
+			if frage.Typ != "" && frage.Typ != typText {
+				return nil, schonAntworten
+			}
+			if wert == "" {
+				return nil, fehler("Hier fehlt die Lösung")
+			}
+			frage.Typ = typText
+			frage.Loesungen = append(frage.Loesungen, wert)
+		case "bild:":
+			if wert == "" {
+				return nil, fehler("Hier fehlt der Name der Bilddatei")
+			}
+			frage.Bild = wert
 		default:
-			return nil, fmt.Errorf("Zeile %d: Antworten beginnen mit + (richtig) oder - (falsch)", nr)
+			return nil, fehler("Antworten beginnen mit + (richtig) oder - (falsch)")
 		}
+	}
+	if frage != nil {
+		frage.Notizen = append(frage.Notizen, notizen...)
 	}
 	if err := abschliessen(); err != nil {
 		return nil, err
@@ -132,11 +235,58 @@ func quizLesen(roh []byte) (*Quiz, error) {
 	return q, nil
 }
 
+// quizSchreiben ist die Umkehrung von quizLesen. Alle Texte müssen einzeilig sein.
+func quizSchreiben(q *Quiz) []byte {
+	var b strings.Builder
+	zeile := func(teile ...string) { b.WriteString(strings.Join(teile, " ") + "\n") }
+	for _, n := range q.Notizen {
+		zeile(n)
+	}
+	zeile("Titel:", q.Titel)
+	for _, f := range q.Fragen {
+		zeile()
+		for _, n := range f.Notizen {
+			zeile(n)
+		}
+		zeile("Frage:", f.Text)
+		if f.Bild != "" {
+			zeile("Bild:", f.Bild)
+		}
+		switch f.Typ {
+		case typAuswahl:
+			for i, a := range f.Antworten {
+				if slices.Contains(f.Richtig, i) {
+					zeile("+", a)
+				} else {
+					zeile("-", a)
+				}
+			}
+		case typWahrFalsch:
+			zeile(f.Antworten[f.Richtig[0]])
+		case typSchaetzen:
+			zeile("Schätzen:", zahlText(f.Zahl))
+			if f.Toleranz != nil {
+				zeile("Toleranz:", zahlText(*f.Toleranz))
+			}
+			if f.Einheit != "" {
+				zeile("Einheit:", f.Einheit)
+			}
+		case typText:
+			for _, l := range f.Loesungen {
+				zeile("Lösung:", l)
+			}
+		}
+	}
+	return []byte(b.String())
+}
+
 type quizEintrag struct {
 	Datei  string `json:"datei"`
 	Titel  string `json:"titel"`
 	Fragen int    `json:"fragen"`
 	Fehler string `json:"fehler,omitempty"`
+	// Lesbar heißt: Der Editor kann die Datei öffnen, auch wenn z. B. ein Bild fehlt.
+	Lesbar bool `json:"lesbar"`
 	quiz   *Quiz
 }
 
@@ -163,7 +313,16 @@ func quizListe(ordner string) ([]quizEintrag, error) {
 			if e.quiz.Titel == "" {
 				e.quiz.Titel = e.Titel
 			}
-			e.Titel, e.Fragen = e.quiz.Titel, len(e.quiz.Fragen)
+			e.Titel, e.Fragen, e.Lesbar = e.quiz.Titel, len(e.quiz.Fragen), true
+			for i, f := range e.quiz.Fragen {
+				if f.Bild == "" {
+					continue
+				}
+				if info, err := os.Stat(filepath.Join(ordner, bilderOrdner, f.Bild)); err != nil || info.IsDir() {
+					e.Fehler = fmt.Sprintf("Frage %d: Das Bild „%s“ fehlt im Ordner %s", i+1, f.Bild, bilderOrdner)
+					break
+				}
+			}
 		}
 		liste = append(liste, e)
 	}
@@ -179,15 +338,18 @@ func beispieleAnlegen(ordner string) error {
 	if _, err := os.Stat(ordner); err == nil || !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if err := os.MkdirAll(ordner, 0o755); err != nil {
-		return err
-	}
-	dateien, _ := beispiele.ReadDir("beispiele")
-	for _, d := range dateien {
-		roh, _ := beispiele.ReadFile("beispiele/" + d.Name())
-		if err := os.WriteFile(filepath.Join(ordner, d.Name()), roh, 0o644); err != nil {
+	return fs.WalkDir(beispiele, "beispiele", func(pfad string, d fs.DirEntry, err error) error {
+		if err != nil {
 			return err
 		}
-	}
-	return nil
+		ziel := filepath.Join(ordner, filepath.FromSlash(strings.TrimPrefix(pfad, "beispiele")))
+		if d.IsDir() {
+			return os.MkdirAll(ziel, 0o755)
+		}
+		roh, err := beispiele.ReadFile(pfad)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(ziel, roh, 0o644)
+	})
 }

@@ -61,13 +61,16 @@ function bereit(a) {
     el("header", { class: "kopf" }, el("span", {}, "Klassenquiz"),
       el("button", { class: "klein", onclick: () => tun("abmelden") }, "Abmelden")),
     el("h1", {}, "Quiz auswählen"), fehler(),
+    el("p", {}, el("a", { class: "knopf haupt", href: "/lehrkraft/editor" }, "＋ Neues Quiz erstellen")),
     a.fehler && el("p", { class: "fehler" }, a.fehler),
     !quizze.length && el("p", {}, "Im Ordner liegt noch kein Quiz."),
     el("ul", { class: "liste" }, quizze.map((q) => el("li", {},
       el("div", {}, el("strong", {}, q.titel),
         el("div", { class: q.fehler ? "fehler" : "leise" }, q.fehler ? q.datei + ": " + q.fehler : mehrzahl(q.fragen, "Frage", "Fragen"))),
-      !q.fehler && el("button", { class: "haupt", onclick: () => tun("start", { datei: q.datei }) }, "Starten")))),
-    el("p", { class: "leise" }, "Eigene Quizze: Lege eine Textdatei (.txt) in diesen Ordner, sie erscheint hier nach ein paar Sekunden. Die Beispiele zeigen, wie sie aufgebaut ist."),
+      el("div", { class: "rechts" },
+        q.lesbar && el("a", { class: "knopf", href: "/lehrkraft/editor?datei=" + encodeURIComponent(q.datei), "aria-label": q.titel + " bearbeiten" }, "Bearbeiten"),
+        !q.fehler && el("button", { class: "haupt", "aria-label": q.titel + " starten", onclick: () => tun("start", { datei: q.datei }) }, "Starten"))))),
+    el("p", { class: "leise" }, "Die Quizze liegen als Textdateien in diesem Ordner. Von Hand hineingelegte Dateien erscheinen hier nach ein paar Sekunden."),
     el("p", { class: "pfad" }, a.ordner));
 }
 
@@ -77,7 +80,9 @@ function spiel(a) {
   const letzte = f && f.nr + 1 === f.von;
   const naechster = {
     warten: "Erste Frage zeigen", frage: "Auflösen",
-    aufloesung: letzte ? "Quiz abschließen" : "Nächste Frage",
+    aufloesung: !letzte ? "Zwischenstand zeigen" : a.naechsterPlatz ? "Siegerehrung: Platz " + a.naechsterPlatz + " zeigen" : "Tabelle zeigen",
+    zwischenstand: "Nächste Frage",
+    siegerehrung: a.naechsterPlatz ? "Platz " + a.naechsterPlatz + " zeigen" : "Tabelle zeigen",
   }[a.phase];
   zeigen(
     el("header", { class: "kopf" }, el("strong", {}, a.titel),
@@ -88,9 +93,12 @@ function spiel(a) {
       el("p", {}, "Code ", el("strong", { class: "code" }, a.code))),
     f && el("section", { class: "karte breit" },
       el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
-      el("h1", { class: "frage" }, f.text), verteilung(f, a.geantwortet),
-      el("p", {}, f.richtig ? f.allesRichtig + " von " + a.geantwortet + " haben es richtig" : a.geantwortet + " von " + a.anzahl + " haben geantwortet")),
+      el("h1", { class: "frage" }, f.text), bildZurFrage(f), antwortbereich(f, a.geantwortet),
+      el("p", {}, ergebnissatz(f, a.geantwortet, a.anzahl))),
+    a.phase === "zwischenstand" && el("h1", {}, "Zwischenstand"),
+    a.phase === "siegerehrung" && el("h1", {}, "Siegerehrung"),
     a.phase === "ende" && el("h1", {}, "Ergebnis"),
+    podest(a.podest),
     el("div", { class: "aktionen" },
       naechster && el("button", { class: "haupt", onclick: () => tun("weiter", { stand: a.stand }) }, naechster),
       el("button", {
@@ -99,11 +107,16 @@ function spiel(a) {
           sicher = "beenden"; zeichnen();
         },
       }, a.phase === "ende" ? "Fertig, Ergebnisse löschen" : sicher === "beenden" ? "Wirklich abbrechen und alles löschen?" : "Quiz abbrechen")),
-    el("h2", {}, mehrzahl(a.anzahl, "Teilnehmer", "Teilnehmer")),
-    el("ul", { class: "liste schmal" }, teilnehmer.map((t) => el("li", {},
+    tabelle(a.rangliste, a.phase === "ende" && a.fragen),
+    a.phase !== "ende" && el("h2", {}, mehrzahl(a.anzahl, "Teilnehmer", "Teilnehmer")),
+    a.phase !== "ende" && el("ul", { class: "liste schmal" }, teilnehmer.map((t) => el("li", {},
       el("span", {}, t.name, !t.verbunden && el("span", { class: "leise" }, " · nicht verbunden")),
-      a.phase === "ende" ? el("strong", {}, t.richtig + " von " + a.fragen)
-        : el("span", {}, a.phase === "frage" && el("span", { class: "leise" }, t.geantwortet ? "✓ geantwortet " : ""),
+      el("span", { class: "rechts" }, t.eingabe && el("span", { class: t.warRichtig ? "haken" : "" }, (t.warRichtig ? "✓ " : "") + t.eingabe),
+          t.eingabe && !t.warRichtig && f.typ === "text" && el("button", {
+            class: "klein", "aria-label": "Antwort von " + t.name + " gelten lassen",
+            onclick: () => tun("gelten", { id: t.id, stand: a.stand }),
+          }, "Gelten lassen"),
+          a.phase === "frage" && el("span", { class: "leise" }, t.geantwortet ? "✓ geantwortet " : ""),
           el("button", {
             class: "klein", "aria-label": t.name + " entfernen", onclick: () => {
               if (sicher === "weg" + t.id) { sicher = ""; return tun("entfernen", { id: t.id }); }

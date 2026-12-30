@@ -2,13 +2,17 @@
 let ansicht = null;
 let auswahl = [];      // noch nicht abgeschickte Auswahl bei mehreren richtigen Antworten
 let auswahlFrage = "";
+let entwurf = "";      // getippte, noch nicht abgeschickte Antwort
 
 const live = verbinden("/api/schueler/live", (a) => {
   // Neue Frage: alte Auswahl vergessen
   const kennung = a.frage ? a.phase + a.frage.nr + a.frage.text : "";
-  if (kennung !== auswahlFrage) { auswahl = (a.wahl || []).slice(); auswahlFrage = kennung; }
+  const neu = kennung !== auswahlFrage;
+  if (neu) { auswahl = (a.wahl || []).slice(); entwurf = a.eingabe || ""; auswahlFrage = kennung; }
   ansicht = a;
   zeichnen();
+  const feld = document.getElementById("eingabe");
+  if (neu && feld) feld.focus();
 });
 
 function zeichnen(fehler) {
@@ -21,10 +25,16 @@ function zeichnen(fehler) {
         el("p", {}, "Gleich geht es los. Schau nach vorne.")));
     case "frage": return frage(a, fehler);
     case "aufloesung": return aufloesung(a);
+    case "zwischenstand":
+      return zeigen(kopf(a), el("section", { class: "mitte" },
+        el("h1", {}, "Zwischenstand"), meinPlatz(a.ich)));
+    case "siegerehrung":
+      return zeigen(kopf(a), el("section", { class: "mitte" },
+        el("h1", {}, "Siegerehrung"), el("p", {}, "Schau nach vorne!")));
     case "ende":
       return zeigen(kopf(a), el("section", { class: "mitte" },
-        el("h1", {}, "Geschafft!"),
-        el("p", { class: "gross" }, a.punkte + " von " + a.fragen + " richtig")));
+        el("h1", {}, "Geschafft!"), meinPlatz(a.ich),
+        el("p", {}, a.ich.richtig + " von " + a.fragen + " richtig")));
   }
 }
 
@@ -59,8 +69,33 @@ function beitreten() {
   (code ? feldName : feldCode).focus();
 }
 
+function tippen(a, fehler) {
+  const f = a.frage;
+  const gesendet = a.eingabe || "";
+  const schaetzen = f.typ === "schaetzen";
+  const knopf = el("button", { class: "haupt" }, gesendet ? "Änderung abschicken" : "Antwort abschicken");
+  const pruefen = () => { knopf.disabled = !entwurf.trim() || entwurf.trim() === gesendet; };
+  const feld = el("input", {
+    id: "eingabe", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false",
+    inputmode: schaetzen ? "decimal" : "text", maxlength: schaetzen ? 20 : 80, value: entwurf,
+    "aria-label": schaetzen ? "Deine Schätzung" : "Deine Antwort",
+    oninput: () => { entwurf = feld.value; pruefen(); },
+  });
+  pruefen();
+  zeigen(kopf(a),
+    el("p", { class: "zaehler" }, "Frage " + (f.nr + 1) + " von " + f.von),
+    el("h1", { class: "frage" }, f.text), bildZurFrage(f),
+    el("form", { class: "tippen", onsubmit: (e) => { e.preventDefault(); if (!knopf.disabled) abschicken(f.nr, [], entwurf); } },
+      el("div", { class: "eingabe" }, feld, f.einheit && el("span", {}, f.einheit)), knopf),
+    fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
+      : el("p", { class: "status", role: "status" }, gesendet
+        ? "Angekommen: " + gesendet + (f.einheit ? " " + f.einheit : "") + ". Du kannst deine Antwort noch ändern."
+        : aufgabe(f)));
+}
+
 function frage(a, fehler) {
   const f = a.frage;
+  if (zumTippen(f)) return tippen(a, fehler);
   const gesendet = a.wahl || [];
   const mehrere = f.mehrere;
   const gewaehlt = mehrere ? auswahl : gesendet;
@@ -79,16 +114,16 @@ function frage(a, fehler) {
   if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern.";
   zeigen(kopf(a),
     el("p", { class: "zaehler" }, "Frage " + (f.nr + 1) + " von " + f.von),
-    el("h1", { class: "frage" }, f.text),
+    el("h1", { class: "frage" }, f.text), bildZurFrage(f),
     el("div", { class: "antworten" + (f.typ === "wahr-falsch" ? " zwei" : "") }, knoepfe),
     mehrere && el("button", { class: "haupt", disabled: !auswahl.length || unveraendert, onclick: () => abschicken(f.nr, auswahl) },
       gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
     fehler ? el("p", { class: "fehler", role: "alert" }, fehler) : el("p", { class: "status", role: "status" }, status));
 }
 
-async function abschicken(nr, wahl) {
+async function abschicken(nr, wahl, text) {
   try {
-    await senden("/api/schueler/antwort", { frage: nr, wahl });
+    await senden("/api/schueler/antwort", { frage: nr, wahl, text });
   } catch (f) {
     if (ansicht.phase === "frage") zeichnen(f.message);
   }
@@ -96,11 +131,16 @@ async function abschicken(nr, wahl) {
 
 function aufloesung(a) {
   const f = a.frage, meine = a.wahl || [];
-  const titel = a.warRichtig ? "Richtig!" : meine.length ? "Leider falsch" : "Keine Antwort abgegeben";
+  const dabei = meine.length || a.eingabe;
+  const titel = !dabei ? "Keine Antwort abgegeben"
+    : f.amNaechsten ? (a.warRichtig ? "Am nächsten dran!" : a.plus ? "Nah dran!" : "Andere waren näher dran")
+    : a.warRichtig ? "Richtig!" : "Leider falsch";
   zeigen(kopf(a),
-    el("section", { class: "urteil " + (a.warRichtig ? "gut" : "schlecht"), role: "status" }, titel),
-    el("h1", { class: "frage" }, f.text),
-    el("ol", { class: "antworten" }, f.antworten.map((text, i) => {
+    el("section", { class: "urteil " + (a.warRichtig || a.plus ? "gut" : "schlecht"), role: "status" }, titel,
+      a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte"))),
+    el("h1", { class: "frage" }, f.text), bildZurFrage(f),
+    zumTippen(f) ? el("div", {}, loesung(f), a.eingabe && el("p", {}, "Deine Antwort: ", el("strong", {}, a.eingabe + (f.einheit ? " " + f.einheit : ""))))
+    : el("ol", { class: "antworten" }, f.antworten.map((text, i) => {
       const richtig = f.richtig.includes(i);
       return el("li", { class: "antwort farbe" + i + (richtig ? " richtig" : " falsch") },
         el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text),

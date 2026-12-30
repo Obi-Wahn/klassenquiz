@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -57,9 +59,9 @@ func (s *Server) routen() http.Handler {
 		http.Redirect(w, r, "/schueler", http.StatusFound)
 	})
 	for pfad, datei := range map[string]string{
-		"/schueler": "schueler.html", "/lehrkraft": "lehrkraft.html", "/beamer": "beamer.html",
+		"/schueler": "schueler.html", "/lehrkraft": "lehrkraft.html", "/lehrkraft/editor": "editor.html", "/beamer": "beamer.html",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
-		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/symbol.svg": "symbol.svg",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
@@ -71,6 +73,7 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("GET /api/schueler/live", s.schuelerLive)
 	mux.HandleFunc("POST /api/schueler/beitreten", s.beitreten)
 	mux.HandleFunc("POST /api/schueler/antwort", s.antwort)
+	mux.HandleFunc("GET /api/bild/{name}", s.bildDerFrage)
 	mux.HandleFunc("GET /api/beamer/live", s.beamerLive)
 	mux.HandleFunc("GET /api/lehrkraft/live", s.lehrkraftLive)
 	mux.HandleFunc("POST /api/lehrkraft/anmelden", s.anmelden)
@@ -79,15 +82,28 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/weiter", s.nurLehrkraft(s.weiter))
 	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
 	mux.HandleFunc("POST /api/lehrkraft/entfernen", s.nurLehrkraft(s.entfernen))
+	mux.HandleFunc("POST /api/lehrkraft/gelten", s.nurLehrkraft(s.gelten))
+	mux.HandleFunc("GET /api/lehrkraft/quiz", s.nurLehrkraft(s.quizLaden))
+	mux.HandleFunc("POST /api/lehrkraft/speichern", s.nurLehrkraft(s.quizSpeichern))
+	mux.HandleFunc("POST /api/lehrkraft/loeschen", s.nurLehrkraft(s.quizLoeschen))
+	mux.HandleFunc("GET /api/lehrkraft/bild", s.nurLehrkraft(s.bildVorschau))
+	mux.HandleFunc("POST /api/lehrkraft/bild", s.nurLehrkraft(s.bildHochladen))
 
 	// Fremde Websites dürfen im Browser der Lehrkraft nichts auslösen
 	geschuetzt := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
-		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		grenze := int64(4096)
+		switch r.URL.Path {
+		case "/api/lehrkraft/speichern":
+			grenze = maxQuizGroesse
+		case "/api/lehrkraft/bild":
+			grenze = maxBildGroesse
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, grenze)
 		geschuetzt.ServeHTTP(w, r)
 	})
 }
@@ -354,6 +370,7 @@ func (s *Server) antwort(w http.ResponseWriter, r *http.Request) {
 	var ein struct {
 		Frage int
 		Wahl  []int
+		Text  string
 	}
 	if !lesen(w, r, &ein) {
 		return
@@ -368,7 +385,7 @@ func (s *Server) antwort(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusForbidden, "Du bist nicht mehr im Quiz. Tritt bitte neu bei.")
 		return
 	}
-	if err := s.spiel.antworten(t, ein.Frage, ein.Wahl); err != nil {
+	if err := s.spiel.antworten(t, ein.Frage, ein.Wahl, ein.Text); err != nil {
 		ablehnen(w, http.StatusConflict, err.Error())
 		return
 	}
@@ -388,11 +405,25 @@ func (s *Server) angemeldet(r *http.Request) bool {
 func (s *Server) nurLehrkraft(aktion http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
-		defer s.mu.Unlock()
-		if !s.angemeldet(r) {
+		darf := s.angemeldet(r)
+		s.mu.Unlock()
+		if !darf {
 			ablehnen(w, http.StatusUnauthorized, "Bitte neu anmelden.")
 			return
 		}
+		// Ohne Sperre lesen: Ein langsam hochgeladenes Bild soll kein laufendes Quiz anhalten
+		inhalt, err := io.ReadAll(r.Body)
+		if err != nil {
+			text := "Die Anfrage kam nicht vollständig an."
+			if zuGross := (*http.MaxBytesError)(nil); errors.As(err, &zuGross) {
+				text = "Das ist zu groß zum Speichern."
+			}
+			ablehnen(w, http.StatusBadRequest, text)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(inhalt))
+		s.mu.Lock()
+		defer s.mu.Unlock()
 		aktion(w, r)
 	}
 }
@@ -474,7 +505,7 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	}
 	liste, _ := quizListe(s.quizOrdner)
 	for _, e := range liste {
-		if e.Datei == ein.Datei && e.quiz != nil {
+		if e.Datei == ein.Datei && e.Fehler == "" {
 			s.spiel = neuesSpiel(e.quiz)
 			s.melden()
 			antworten(w, http.StatusOK, map[string]bool{"ok": true})
@@ -510,6 +541,21 @@ func (s *Server) entfernen(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.spiel != nil {
 		s.spiel.entfernen(ein.ID)
+		s.melden()
+	}
+	antworten(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) gelten(w http.ResponseWriter, r *http.Request) {
+	var ein struct {
+		ID    int
+		Stand string
+	}
+	if !lesen(w, r, &ein) {
+		return
+	}
+	if s.spiel != nil && ein.Stand == s.spiel.stand() {
+		s.spiel.gelten(ein.ID)
 		s.melden()
 	}
 	antworten(w, http.StatusOK, map[string]bool{"ok": true})

@@ -5,9 +5,15 @@ verbinden("/api/beamer/live", (a) => {
       el("p", {}, "Es ist noch kein Quiz gestartet.")));
   }
   if (a.phase === "warten") return warten(a);
+  if (a.phase === "zwischenstand") {
+    const liste = a.rangliste || [];
+    return zeigen(el("h1", {}, "Zwischenstand"), tabelle(liste),
+      a.anzahl > liste.length && el("p", { class: "fuss" }, "Deinen Platz siehst du auf deinem Gerät."));
+  }
+  if (a.phase === "siegerehrung") return zeigen(el("h1", { class: "zentriert" }, "Siegerehrung"), podest(a.podest));
   if (a.phase === "ende") {
-    return zeigen(el("section", { class: "mitte" }, el("h1", {}, "Geschafft!"),
-      el("p", {}, "Danke fürs Mitmachen. Dein Ergebnis steht auf deinem Gerät.")));
+    return zeigen(el("h1", { class: "zentriert" }, a.podest ? "Herzlichen Glückwunsch!" : "Geschafft!"),
+      tabelle(a.rangliste));
   }
   const f = a.frage;
   zeigen(
@@ -15,10 +21,8 @@ verbinden("/api/beamer/live", (a) => {
       el("span", {}, "Noch dabei sein: ", el("strong", {}, ohneHttp(a.adresse)), " · Code ", el("strong", {}, a.code))),
     el("h1", { class: "frage" }, f.text),
     f.mehrere && el("p", { class: "leise" }, "Mehrere Antworten sind richtig."),
-    verteilung(f, a.geantwortet),
-    el("p", { class: "fuss" }, f.richtig
-      ? f.allesRichtig + " von " + a.geantwortet + " haben es richtig"
-      : a.geantwortet + " von " + a.anzahl + " haben geantwortet"));
+    el("div", { class: f.bild ? "mit-bild" : "" }, bildZurFrage(f), antwortbereich(f, a.geantwortet)),
+    el("p", { class: "fuss" }, ergebnissatz(f, a.geantwortet, a.anzahl)));
 });
 
 const ohneHttp = (adresse) => adresse.replace(/^http:\/\//, "");

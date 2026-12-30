@@ -15,9 +15,9 @@ p { margin: .6rem 0; }
 .mitte { text-align: center; padding-top: 18vh; }
 #verbindung { position: sticky; top: 0; z-index: 2; background: #ffe2a8; color: #4a3000; text-align: center; padding: .5rem; }
 
-button, .knopf { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.1rem; border: 2px solid var(--rand); border-radius: .6rem; background: var(--karte); color: var(--tinte); cursor: pointer; text-decoration: none; touch-action: manipulation; }
+button, .knopf { display: inline-block; font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.1rem; border: 2px solid var(--rand); border-radius: .6rem; background: var(--karte); color: var(--tinte); cursor: pointer; text-decoration: none; touch-action: manipulation; }
 .klein { font-size: .9rem; }
-button.haupt { background: var(--haupt); border-color: var(--haupt); color: #fff; }
+button.haupt, .knopf.haupt { background: var(--haupt); border-color: var(--haupt); color: #fff; }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid #e39a00; outline-offset: 2px; }
 .aktionen { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.2rem 0; }
@@ -73,3 +73,61 @@ li.richtig { border-color: var(--gut); background: #e9f7ef; }
 .namen { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5em; }
 .namen li { background: var(--karte); border: 1px solid var(--rand); border-radius: 2em; padding: .2em .8em; }
 @media (min-width: 60rem) { .beamer .antworten { grid-template-columns: 1fr 1fr; } }
+
+/* Bilder, Schätzen und Eintippen */
+.bild { display: block; max-width: 100%; max-height: 42vh; margin: 1rem auto; border-radius: .7rem; background: #fff; }
+.eingabe { display: flex; align-items: center; gap: .7rem; font-size: 1.25rem; font-weight: 600; }
+.eingabe input { font-size: 1.5rem; min-height: 3.6rem; }
+.tippen button { margin-top: .9rem; width: 100%; min-height: 3.6rem; }
+.loesung { background: #e9f7ef; border: 3px solid var(--gut); border-radius: .7rem; padding: .5rem 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+.loesung p { margin: .2rem 0; }
+.aufgabe { font-size: 1.2em; }
+.rechts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; overflow-wrap: anywhere; }
+.beamer .gross { font-size: 2em; }
+.beamer .bild { max-height: 56vh; margin: 1rem 0; }
+@media (min-width: 60rem) {
+  .beamer .mit-bild { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; align-items: center; }
+  .beamer .mit-bild .antworten { grid-template-columns: 1fr; }
+}
+
+/* Frageneditor */
+.editor textarea, .editor input[type=text] { font: inherit; padding: .55rem .7rem; border: 2px solid var(--rand); border-radius: .5rem; width: 100%; color: inherit; background: #fff; }
+.editor textarea { resize: vertical; }
+.editor label.feld, .editor .feldname { display: block; margin: 1rem 0 .3rem; font-weight: 600; }
+.editor fieldset { border: 0; margin: 1rem 0 0; padding: 0; min-width: 0; }
+.editor legend { padding: 0; margin-bottom: .3rem; font-weight: 600; }
+.editor select { font: inherit; min-height: 2.75rem; padding: .3rem .6rem; border: 2px solid var(--rand); border-radius: .5rem; background: #fff; color: inherit; max-width: 100%; }
+.editor input[type=checkbox], .editor input[type=radio] { width: 1.5rem; height: 1.5rem; margin: 0; flex: none; accent-color: var(--gut); }
+.editor .frage-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.editor .frage-kopf h2 { margin: 0 auto 0 0; }
+.editor .karte.falsch { border: 2px solid var(--schlecht); }
+.antwortzeile { display: flex; align-items: center; gap: .6rem; margin: .4rem 0; }
+.antwortzeile .marke { background: var(--farbe); color: #fff; }
+.editor .wahl { display: flex; align-items: center; gap: .6rem; margin: 0; min-height: 2.6rem; font-weight: 400; }
+.zahlen { display: grid; gap: 0 1rem; grid-template-columns: 2fr 1fr; }
+.editor .bild { margin: .5rem 0; max-height: 16rem; border: 1px solid var(--rand); }
+.speicherleiste { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; padding: .8rem 0; background: var(--grund); border-top: 1px solid var(--rand); }
+.speicherleiste p { margin: 0; flex: 1; min-width: 12rem; }
+.nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-offset: 2px; }
+.bildknoepfe { display: flex; flex-wrap: wrap; gap: .6rem; position: relative; }
+/* Zwischenstand, Siegerehrung und Tabelle */
+.zentriert { text-align: center; }
+.plus { font-size: 1.1rem; }
+.rangliste { list-style: none; padding: 0; margin: 1rem 0; }
+.rangliste li { display: flex; align-items: center; gap: .8em; padding: .45em .8em; margin: 0 0 .4em; background: var(--karte); border: 1px solid var(--rand); border-left: .4em solid var(--medaille, var(--rand)); border-radius: .5em; break-inside: avoid; }
+.rang { font-weight: 800; min-width: 1.8em; }
+.platz1 { --medaille: #e0a800; } .platz2 { --medaille: #9aa7b5; } .platz3 { --medaille: #c07a3e; }
+.podest { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: .5em; max-width: 44em; margin: 1.5em auto; text-align: center; }
+.stufe { min-width: 0; }
+.geehrte { font-weight: 700; font-size: 1.2em; padding: .4em .2em; overflow-wrap: anywhere; }
+.geehrte.viele { font-size: .8em; }
+.sockel { display: flex; flex-direction: column; justify-content: center; align-items: center; background: var(--medaille); color: #17263a; border-radius: .5em .5em 0 0; font-weight: 700; min-height: 3.5em; }
+.sockel .rang { font-size: 1.6em; line-height: 1.1; min-width: 0; }
+.stufe.platz1 .sockel { min-height: 8em; } .stufe.platz2 .sockel { min-height: 5.5em; }
+.beamer .podest { font-size: 1.2em; min-height: 66vh; }
+.beamer .rangliste li { font-size: 1.15em; }
+.beamer .rangliste.lang li { font-size: .85em; padding-block: .35em; }
+@media (min-width: 60rem) { .beamer .rangliste.lang { columns: 2; column-gap: 1em; } }
+@media (min-width: 90rem) { .beamer .rangliste.lang { columns: 3; column-gap: 1em; } }
+.bildknoepfe label { margin: 0; }
