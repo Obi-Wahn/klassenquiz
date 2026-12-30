@@ -69,6 +69,43 @@ function verbinden(pfad, beiAnsicht) {
   return { neu: () => { letzte = null; neu(); } };
 }
 
+// Das Bild zur Frage. Dasselbe Element bleibt beim Neuzeichnen erhalten, sonst flackert es.
+let letztesBild = null;
+function bildZurFrage(f) {
+  if (!f.bild) return null;
+  if (!letztesBild || letztesBild.getAttribute("src") !== f.bild) {
+    letztesBild = el("img", { class: "bild", src: f.bild, alt: "Bild zur Frage" });
+  }
+  return letztesBild;
+}
+
+const zumTippen = (f) => f.typ === "schaetzen" || f.typ === "text";
+
+// Lösung einer Schätz- oder Tippfrage
+function loesung(f) {
+  return el("div", { class: "loesung" }, el("p", { class: "leise" }, "Richtige Antwort"),
+    el("p", { class: "gross" }, f.loesung), f.hinweis && el("p", {}, f.hinweis));
+}
+
+// Was Beamer und Lehrkraft unter der Frage zeigen
+function antwortbereich(f, anzahl) {
+  if (!zumTippen(f)) return verteilung(f, anzahl);
+  if (f.richtig || f.loesung) return loesung(f);
+  return el("p", { class: "aufgabe" }, aufgabe(f));
+}
+
+function aufgabe(f) {
+  if (f.typ === "text") return "Tippe deine Antwort ein.";
+  return "Schätze" + (f.einheit ? " in " + f.einheit : "") + "." +
+    (f.amNaechsten ? " Wer am nächsten dran ist, gewinnt." : "");
+}
+
+function ergebnissatz(f, geantwortet, anzahl) {
+  if (!f.richtig && !f.loesung) return geantwortet + " von " + anzahl + " haben geantwortet";
+  if (f.amNaechsten) return mehrzahl(geantwortet, "Schätzung", "Schätzungen") + " abgegeben";
+  return f.allesRichtig + " von " + geantwortet + " haben es richtig";
+}
+
 // Antworten als Balken mit Lösung (Beamer und Lehrkraft)
 function verteilung(frage, anzahl) {
   return el("ol", { class: "antworten" }, frage.antworten.map((text, i) => {

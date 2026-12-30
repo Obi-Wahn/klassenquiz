@@ -1,0 +1,26 @@
+# Schätzfragen und Bilderrätsel. Bilder liegen im Ordner „bilder“ neben dieser Datei.
+
+Titel: Beispiel: Schätzen und Bilder
+
+# Ohne „Toleranz:“ gewinnt, wer am nächsten dran ist.
+Frage: Wie hoch ist der Eiffelturm?
+Schätzen: 330
+Einheit: m
+
+# Mit „Toleranz: 10“ ist alles von 196 bis 216 richtig.
+Frage: Wie viele Knochen hat ein erwachsener Mensch ungefähr?
+Schätzen: 206
+Toleranz: 10
+
+Frage: Zu welchem Land gehört diese Flagge?
+Bild: beispiel-flagge.png
+- China
++ Japan
+- Südkorea
+- Türkei
+
+# Bei „Lösung:“ tippt die Klasse die Antwort ein. Jede Zeile gilt.
+Frage: Wie heißt diese Figur?
+Bild: beispiel-figur.png
+Lösung: Sechseck
+Lösung: Hexagon

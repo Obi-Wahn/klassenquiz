@@ -15,10 +15,8 @@ verbinden("/api/beamer/live", (a) => {
       el("span", {}, "Noch dabei sein: ", el("strong", {}, ohneHttp(a.adresse)), " · Code ", el("strong", {}, a.code))),
     el("h1", { class: "frage" }, f.text),
     f.mehrere && el("p", { class: "leise" }, "Mehrere Antworten sind richtig."),
-    verteilung(f, a.geantwortet),
-    el("p", { class: "fuss" }, f.richtig
-      ? f.allesRichtig + " von " + a.geantwortet + " haben es richtig"
-      : a.geantwortet + " von " + a.anzahl + " haben geantwortet"));
+    el("div", { class: f.bild ? "mit-bild" : "" }, bildZurFrage(f), antwortbereich(f, a.geantwortet)),
+    el("p", { class: "fuss" }, ergebnissatz(f, a.geantwortet, a.anzahl)));
 });
 
 const ohneHttp = (adresse) => adresse.replace(/^http:\/\//, "");

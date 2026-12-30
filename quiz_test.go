@@ -13,9 +13,9 @@ func TestQuizLesen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	soll := &Quiz{Titel: "Probe", Fragen: []Frage{
-		{typAuswahl, "A?", []string{"2", "-9", "11"}, []int{0, 2}},
-		{typWahrFalsch, "B.", []string{"Wahr", "Falsch"}, []int{1}}}}
+	soll := &Quiz{Titel: "Probe", Notizen: []string{"# Notiz"}, Fragen: []Frage{
+		{Typ: typAuswahl, Text: "A?", Antworten: []string{"2", "-9", "11"}, Richtig: []int{0, 2}},
+		{Typ: typWahrFalsch, Text: "B.", Antworten: []string{"Wahr", "Falsch"}, Richtig: []int{1}}}}
 	if !reflect.DeepEqual(q, soll) {
 		t.Fatalf("%+v", q)
 	}
@@ -48,7 +48,7 @@ func TestBeispieleSindGueltig(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(ordner, "kaputt.txt"), []byte("Frage: ?"), 0o644)
 	liste, err := quizListe(ordner)
-	if err != nil || len(liste) != 2 {
+	if err != nil || len(liste) != 3 {
 		t.Fatal(liste, err)
 	}
 	for _, e := range liste {

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"unicode"
@@ -20,6 +21,7 @@ const (
 const (
 	maxTeilnehmer = 200
 	maxName       = 20
+	maxEingabe    = 80
 )
 
 type Teilnehmer struct {
@@ -27,7 +29,14 @@ type Teilnehmer struct {
 	Name      string
 	token     string
 	verbunden int // offene Live-Verbindungen
-	antworten map[int][]int
+	antworten map[int]abgabe
+}
+
+// abgabe ist die Antwort auf eine Frage, je nach Fragetyp Auswahl, Text oder Zahl.
+type abgabe struct {
+	wahl []int
+	text string
+	zahl float64
 }
 
 // Spiel ist eine laufende Runde. Sie liegt nur im Arbeitsspeicher:
@@ -39,10 +48,11 @@ type Spiel struct {
 	nr         int // aktuelle Frage, ab 0
 	teilnehmer []*Teilnehmer
 	letzteID   int
+	bildmarke  string // geheim, bis die Frage zu sehen ist
 }
 
 func neuesSpiel(q *Quiz) *Spiel {
-	return &Spiel{Code: zufallsZiffern(4), quiz: q, phase: phaseWarten}
+	return &Spiel{Code: zufallsZiffern(4), quiz: q, phase: phaseWarten, bildmarke: zufallsText()}
 }
 
 func (s *Spiel) frage() *Frage { return &s.quiz.Fragen[s.nr] }
@@ -92,7 +102,7 @@ func (s *Spiel) beitreten(name string) (*Teilnehmer, error) {
 		}
 	}
 	s.letzteID++
-	t := &Teilnehmer{ID: s.letzteID, Name: name, token: zufallsText(), antworten: map[int][]int{}}
+	t := &Teilnehmer{ID: s.letzteID, Name: name, token: zufallsText(), antworten: map[int]abgabe{}}
 	s.teilnehmer = append(s.teilnehmer, t)
 	return t, nil
 }
@@ -102,11 +112,30 @@ func (s *Spiel) entfernen(id int) {
 }
 
 // antworten nimmt eine Antwort an. Bis zur Auflösung darf sie sich noch ändern.
-func (s *Spiel) antworten(t *Teilnehmer, nr int, wahl []int) error {
+func (s *Spiel) antworten(t *Teilnehmer, nr int, wahl []int, text string) error {
 	if s.phase != phaseFrage || nr != s.nr {
 		return errors.New("Diese Frage ist schon beendet.")
 	}
 	f := s.frage()
+	text = nameSaeubern(text)
+	switch f.Typ {
+	case typSchaetzen:
+		zahl, err := zahlLesen(text)
+		if err != nil {
+			return err
+		}
+		t.antworten[nr] = abgabe{zahl: zahl}
+		return nil
+	case typText:
+		if text == "" {
+			return errors.New("Bitte gib eine Antwort ein.")
+		}
+		if utf8.RuneCountInString(text) > maxEingabe {
+			return errors.New("Die Antwort ist zu lang.")
+		}
+		t.antworten[nr] = abgabe{text: text}
+		return nil
+	}
 	wahl = slices.Clone(wahl)
 	slices.Sort(wahl)
 	wahl = slices.Compact(wahl)
@@ -114,7 +143,7 @@ func (s *Spiel) antworten(t *Teilnehmer, nr int, wahl []int) error {
 		(len(f.Richtig) == 1 && len(wahl) != 1) {
 		return errors.New("Diese Auswahl geht hier nicht.")
 	}
-	t.antworten[nr] = wahl
+	t.antworten[nr] = abgabe{wahl: wahl}
 	return nil
 }
 
@@ -136,7 +165,61 @@ func (s *Spiel) weiter() {
 }
 
 func (s *Spiel) hatRichtig(t *Teilnehmer, nr int) bool {
-	return slices.Equal(t.antworten[nr], s.quiz.Fragen[nr].Richtig)
+	f := &s.quiz.Fragen[nr]
+	a, da := t.antworten[nr]
+	if !da {
+		return false
+	}
+	switch f.Typ {
+	case typSchaetzen:
+		grenze := s.besterAbstand(nr)
+		if f.Toleranz != nil {
+			grenze = *f.Toleranz
+		}
+		return hoechstens(math.Abs(a.zahl-f.Zahl), grenze)
+	case typText:
+		return slices.ContainsFunc(f.Loesungen, func(l string) bool { return vereinfacht(l) == vereinfacht(a.text) })
+	}
+	return slices.Equal(a.wahl, f.Richtig)
+}
+
+func (s *Spiel) besterAbstand(nr int) float64 {
+	bester := math.Inf(1)
+	for _, t := range s.teilnehmer {
+		if a, da := t.antworten[nr]; da {
+			bester = min(bester, math.Abs(a.zahl-s.quiz.Fragen[nr].Zahl))
+		}
+	}
+	return bester
+}
+
+var umlaute = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss", "\u0308", "e")
+
+// vereinfacht macht eingetippte Antworten vergleichbar: Groß- und Kleinschreibung, Umlaute,
+// Leerzeichen, Bindestriche, Satzzeichen am Rand und ein Artikel davor sind egal.
+func vereinfacht(text string) string {
+	kern := strings.Trim(strings.ToLower(text), " .,;:!?\"'„“”‚‘’»«")
+	worte := strings.Fields(umlaute.Replace(kern))
+	if len(worte) == 0 {
+		return text // nur Satzzeichen
+	}
+	if len(worte) > 1 && slices.Contains([]string{"der", "die", "das", "ein", "eine", "the"}, worte[0]) {
+		worte = worte[1:]
+	}
+	kern = strings.Join(worte, "")
+	return kern[:1] + strings.ReplaceAll(kern[1:], "-", "") // vorn kann es ein Minus sein
+}
+
+// gelten nimmt eine eingetippte Antwort nachträglich als richtig an, für alle, die dasselbe schrieben.
+func (s *Spiel) gelten(id int) {
+	if s.phase != phaseAufloesung || s.frage().Typ != typText {
+		return
+	}
+	for _, t := range s.teilnehmer {
+		if a, da := t.antworten[s.nr]; t.ID == id && da && !s.hatRichtig(t, s.nr) {
+			s.frage().Loesungen = append(s.frage().Loesungen, a.text)
+		}
+	}
 }
 
 func (s *Spiel) anzahlRichtig(t *Teilnehmer) int {
@@ -158,10 +241,16 @@ type ansichtFrage struct {
 	Text      string   `json:"text"`
 	Antworten []string `json:"antworten"`
 	Mehrere   bool     `json:"mehrere"`
+	Bild      string   `json:"bild,omitempty"` // Adresse
+	Einheit   string   `json:"einheit,omitempty"`
+	// Schätzfrage ohne Toleranz: Die nächste Schätzung bekommt den Punkt
+	AmNaechsten bool `json:"amNaechsten,omitempty"`
 	// erst bei der Auflösung:
-	Richtig      []int `json:"richtig,omitempty"`
-	Verteilung   []int `json:"verteilung,omitempty"`
-	AllesRichtig int   `json:"allesRichtig"`
+	Richtig      []int  `json:"richtig,omitempty"`
+	Verteilung   []int  `json:"verteilung,omitempty"`
+	AllesRichtig int    `json:"allesRichtig"`
+	Loesung      string `json:"loesung,omitempty"` // Schätzen und Eintippen
+	Hinweis      string `json:"hinweis,omitempty"`
 }
 
 type ansichtTeilnehmer struct {
@@ -170,6 +259,9 @@ type ansichtTeilnehmer struct {
 	Verbunden   bool   `json:"verbunden"`
 	Geantwortet bool   `json:"geantwortet"`
 	Richtig     *int   `json:"richtig,omitempty"`
+	// nur Lehrkraft, bei der Auflösung einer Schätz- oder Tippfrage:
+	Eingabe    string `json:"eingabe,omitempty"`
+	WarRichtig bool   `json:"warRichtig,omitempty"`
 }
 
 type ansicht struct {
@@ -190,6 +282,7 @@ type ansicht struct {
 	// nur Schüler
 	Name       string `json:"name,omitempty"`
 	Wahl       []int  `json:"wahl,omitempty"`
+	Eingabe    string `json:"eingabe,omitempty"`
 	WarRichtig *bool  `json:"warRichtig,omitempty"`
 	Punkte     *int   `json:"punkte,omitempty"`
 }
@@ -201,13 +294,18 @@ func (s *Spiel) frageAnsicht(verteilung bool) *ansichtFrage {
 	}
 	f := s.frage()
 	a := &ansichtFrage{Nr: s.nr, Von: len(s.quiz.Fragen), Typ: f.Typ, Text: f.Text,
-		Antworten: f.Antworten, Mehrere: len(f.Richtig) > 1}
+		Antworten: f.Antworten, Mehrere: len(f.Richtig) > 1,
+		Einheit: f.Einheit, AmNaechsten: f.Typ == typSchaetzen && f.Toleranz == nil}
+	if f.Bild != "" {
+		a.Bild = "/api/bild/" + s.bildname()
+	}
 	if s.phase == phaseAufloesung {
 		a.Richtig = f.Richtig
+		a.Loesung, a.Hinweis = s.loesung()
 		if verteilung {
 			a.Verteilung = make([]int, len(f.Antworten))
 			for _, t := range s.teilnehmer {
-				for _, w := range t.antworten[s.nr] {
+				for _, w := range t.antworten[s.nr].wahl {
 					a.Verteilung[w]++
 				}
 				if s.hatRichtig(t, s.nr) {
@@ -217,6 +315,49 @@ func (s *Spiel) frageAnsicht(verteilung bool) *ansichtFrage {
 		}
 	}
 	return a
+}
+
+// bildname verrät weder den Dateinamen noch lässt er sich für spätere Fragen erraten.
+func (s *Spiel) bildname() string { return fmt.Sprintf("%s-%d", s.bildmarke, s.nr) }
+
+func mitEinheit(f *Frage, z float64) string { return strings.TrimSpace(zahlText(z) + " " + f.Einheit) }
+
+func (s *Spiel) loesung() (loesung, hinweis string) {
+	f := s.frage()
+	switch f.Typ {
+	case typText:
+		return f.Loesungen[0], ""
+	case typSchaetzen:
+		if f.Toleranz != nil && *f.Toleranz > 0 {
+			hinweis = "Richtig ist alles von " + mitEinheit(f, runden(f.Zahl-*f.Toleranz)) + " bis " + mitEinheit(f, runden(f.Zahl+*f.Toleranz)) + "."
+		} else if f.Toleranz == nil {
+			var beste []float64
+			for _, t := range s.teilnehmer {
+				if s.hatRichtig(t, s.nr) {
+					beste = append(beste, t.antworten[s.nr].zahl)
+				}
+			}
+			slices.Sort(beste)
+			texte := []string{}
+			for _, z := range slices.Compact(beste) { // höchstens zwei: gleich weit darunter und darüber
+				texte = append(texte, mitEinheit(f, z))
+			}
+			if len(texte) > 0 {
+				hinweis = "Am nächsten dran: " + strings.Join(texte, " und ")
+			}
+		}
+		return mitEinheit(f, f.Zahl), hinweis
+	}
+	return "", ""
+}
+
+// eingabe ist die getippte Antwort, wie sie Lehrkraft und Kind wieder sehen.
+func (s *Spiel) eingabe(t *Teilnehmer) string {
+	a, da := t.antworten[s.nr]
+	if da && s.frage().Typ == typSchaetzen {
+		return zahlText(a.zahl)
+	}
+	return a.text
 }
 
 // gemeinsam ist, was Beamer und Lehrkraft beide sehen.
@@ -255,6 +396,11 @@ func (s *Spiel) lehrkraftAnsicht() ansicht {
 			a.Teilnehmer[i].Richtig = &n
 		}
 	}
+	if s.phase == phaseAufloesung {
+		for i, t := range s.teilnehmer {
+			a.Teilnehmer[i].Eingabe, a.Teilnehmer[i].WarRichtig = s.eingabe(t), s.hatRichtig(t, s.nr)
+		}
+	}
 	return a
 }
 
@@ -263,9 +409,9 @@ func (s *Spiel) schuelerAnsicht(t *Teilnehmer) ansicht {
 		Fragen: len(s.quiz.Fragen)}
 	switch s.phase {
 	case phaseFrage:
-		a.Wahl = t.antworten[s.nr]
+		a.Wahl, a.Eingabe = t.antworten[s.nr].wahl, s.eingabe(t)
 	case phaseAufloesung:
-		a.Wahl = t.antworten[s.nr]
+		a.Wahl, a.Eingabe = t.antworten[s.nr].wahl, s.eingabe(t)
 		richtig := s.hatRichtig(t, s.nr)
 		a.WarRichtig = &richtig
 	case phaseEnde:
