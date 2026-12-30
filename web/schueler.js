@@ -25,10 +25,16 @@ function zeichnen(fehler) {
         el("p", {}, "Gleich geht es los. Schau nach vorne.")));
     case "frage": return frage(a, fehler);
     case "aufloesung": return aufloesung(a);
+    case "zwischenstand":
+      return zeigen(kopf(a), el("section", { class: "mitte" },
+        el("h1", {}, "Zwischenstand"), meinPlatz(a.ich)));
+    case "siegerehrung":
+      return zeigen(kopf(a), el("section", { class: "mitte" },
+        el("h1", {}, "Siegerehrung"), el("p", {}, "Schau nach vorne!")));
     case "ende":
       return zeigen(kopf(a), el("section", { class: "mitte" },
-        el("h1", {}, "Geschafft!"),
-        el("p", { class: "gross" }, a.punkte + " von " + a.fragen + " richtig")));
+        el("h1", {}, "Geschafft!"), meinPlatz(a.ich),
+        el("p", {}, a.ich.richtig + " von " + a.fragen + " richtig")));
   }
 }
 
@@ -127,10 +133,11 @@ function aufloesung(a) {
   const f = a.frage, meine = a.wahl || [];
   const dabei = meine.length || a.eingabe;
   const titel = !dabei ? "Keine Antwort abgegeben"
-    : f.amNaechsten ? (a.warRichtig ? "Am nächsten dran!" : "Andere waren näher dran")
+    : f.amNaechsten ? (a.warRichtig ? "Am nächsten dran!" : a.plus ? "Nah dran!" : "Andere waren näher dran")
     : a.warRichtig ? "Richtig!" : "Leider falsch";
   zeigen(kopf(a),
-    el("section", { class: "urteil " + (a.warRichtig ? "gut" : "schlecht"), role: "status" }, titel),
+    el("section", { class: "urteil " + (a.warRichtig || a.plus ? "gut" : "schlecht"), role: "status" }, titel,
+      a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte"))),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f),
     zumTippen(f) ? el("div", {}, loesung(f), a.eingabe && el("p", {}, "Deine Antwort: ", el("strong", {}, a.eingabe + (f.einheit ? " " + f.einheit : ""))))
     : el("ol", { class: "antworten" }, f.antworten.map((text, i) => {

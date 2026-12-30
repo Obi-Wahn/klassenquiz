@@ -2,7 +2,7 @@
 
 **Fragen stellen, die Klasse antwortet im Browser.** Ein Rechner startet das Programm, die Schülerinnen und Schüler machen mit iPad oder Schul-PC im selben Netz mit. Auf ihren Geräten wird nichts installiert, niemand braucht ein Konto.
 
-Stand: Prototyp mit Multiple Choice (eine oder mehrere richtige Antworten) und Wahr/Falsch.
+Stand: Prototyp mit Multiple Choice (eine oder mehrere richtige Antworten), Wahr/Falsch, Schätzfragen, Bilderrätseln und eingetippten Antworten. Fragen gibt die Lehrkraft direkt auf der Website ein.
 
 ## Starten
 
@@ -26,34 +26,62 @@ Von Hand gestartet öffnet es die Seite der Lehrkraft im Browser und meldet sie 
 
 1. Auf der Seite der Lehrkraft ein Quiz **starten** und die **Beamer-Ansicht** öffnen (am besten in einem eigenen Fenster auf dem Beamer).
 2. Die Klasse scannt den QR-Code oder öffnet die angezeigte Adresse, gibt Code und Spitznamen ein.
-3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern.
-4. Am Ende sieht jedes Kind sein Ergebnis auf dem eigenen Gerät, die Lehrkraft sieht die ganze Liste.
+3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern.
+4. Nach der letzten Frage folgt die **Siegerehrung**: Platz 3, 2 und 1 erscheinen nacheinander auf dem Beamer, danach die Tabelle mit allen.
+
+**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Tempo zählt nicht. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
+
+Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen eigenen Platz auf seinem Gerät. Die Tabelle am Ende zeigt alle Namen.
 
 Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse löschen** oder beim Beenden des Programms sind sie weg.
 
 | Seite | Für wen |
 | --- | --- |
 | `/schueler` | die Klasse |
-| `/lehrkraft` | Steuerung, mit PIN |
+| `/lehrkraft` | Steuerung und Frageneditor, mit PIN |
 | `/beamer` | Anzeige für alle, ohne PIN |
 
 ## Eigene Quizze
 
-Ein Quiz ist eine Textdatei (`.txt`, UTF-8) im Ordner `daten/quizze` neben dem Programm:
+Auf der Seite der Lehrkraft **Neues Quiz erstellen** oder bei einem vorhandenen **Bearbeiten** wählen, Fragen eingeben, **Speichern**. Fünf Arten gibt es:
+
+| Art | So antwortet die Klasse |
+| --- | --- |
+| Vier Antworten | eine oder mehrere richtige auswählen; leere Felder fallen weg |
+| Wahr oder falsch | auswählen |
+| Schätzfrage | Zahl eintippen. Punkte gibt es für die drei nächsten Schätzungen oder für alle innerhalb einer erlaubten Abweichung |
+| Bilderrätsel | zum Bild eine Antwort auswählen oder eintippen |
+| Antwort eintippen | eintippen. Groß- und Kleinschreibung, Leerzeichen und ein Artikel davor sind egal |
+
+Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Aufnahmeort und Kameradaten fallen dabei weg. Hat sich bei einer eingetippten Antwort jemand nur vertippt, zählt sie bei der Auflösung mit **Gelten lassen** doch, auch für alle mit derselben Schreibweise.
+
+### Als Textdatei
+
+Jedes Quiz ist eine Textdatei (`.txt`, UTF-8) im Ordner `daten/quizze` neben dem Programm, Bilder liegen in `daten/quizze/bilder`. So lassen sich Quizze weitergeben oder von Hand schreiben:
 
 ```
-Titel: Hauptstädte
+Titel: Frankreich
 
-Frage: Wie heißt die Hauptstadt von Frankreich?
+Frage: Wie heißt die Hauptstadt?
 + Paris
 - Lyon
 - Marseille
 
-Frage: Rom liegt in Italien.
+Frage: Frankreich grenzt an Spanien.
 Wahr
+
+Frage: Wie hoch ist der Eiffelturm?
+Schätzen: 330
+Toleranz: 20
+Einheit: m
+
+Frage: Welches Bauwerk ist das?
+Bild: turm.jpg
+Lösung: Eiffelturm
+Lösung: Tour Eiffel
 ```
 
-`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
+`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
 
 ## Optionen
 

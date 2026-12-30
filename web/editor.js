@@ -132,8 +132,8 @@ function schaetzfelder(f, id) {
       el("div", {}, el("label", { class: "feld", for: id + "zahl" }, "Richtige Zahl"), eingabe(f, "zahl", id + "zahl", { inputmode: "decimal", maxlength: 20 })),
       el("div", {}, el("label", { class: "feld", for: id + "einheit" }, "Einheit (freiwillig)"), eingabe(f, "einheit", id + "einheit", { placeholder: "z. B. km", maxlength: 20 }))),
     el("fieldset", {}, el("legend", {}, "Wer bekommt Punkte?"),
-      radio(id + "genau", "Wer am nächsten dran ist", !f.genau, () => { f.genau = false; merken(); zeichnen(id + "genau0"); }, 0),
-      radio(id + "genau", "Alle, die höchstens so weit daneben liegen:", f.genau, () => { f.genau = true; merken(); zeichnen(id + "toleranz"); }, 1),
+      radio(id + "genau", "Die drei nächsten Schätzungen (10, 6 und 3 Punkte)", !f.genau, () => { f.genau = false; merken(); zeichnen(id + "genau0"); }, 0),
+      radio(id + "genau", "Alle, die höchstens so weit daneben liegen (10 Punkte):", f.genau, () => { f.genau = true; merken(); zeichnen(id + "toleranz"); }, 1),
       f.genau && eingabe(f, "toleranz", id + "toleranz", { inputmode: "decimal", maxlength: 20, placeholder: "z. B. 10", "aria-label": "Erlaubte Abweichung" })));
 }
 

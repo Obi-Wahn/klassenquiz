@@ -111,3 +111,22 @@ li.richtig { border-color: var(--gut); background: #e9f7ef; }
 .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-offset: 2px; }
 .bildknoepfe { display: flex; flex-wrap: wrap; gap: .6rem; position: relative; }
+/* Zwischenstand, Siegerehrung und Tabelle */
+.zentriert { text-align: center; }
+.plus { font-size: 1.1rem; }
+.rangliste { list-style: none; padding: 0; margin: 1rem 0; }
+.rangliste li { display: flex; align-items: center; gap: .8em; padding: .45em .8em; margin: 0 0 .4em; background: var(--karte); border: 1px solid var(--rand); border-left: .4em solid var(--medaille, var(--rand)); border-radius: .5em; break-inside: avoid; }
+.rang { font-weight: 800; min-width: 1.8em; }
+.platz1 { --medaille: #e0a800; } .platz2 { --medaille: #9aa7b5; } .platz3 { --medaille: #c07a3e; }
+.podest { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: .5em; max-width: 44em; margin: 1.5em auto; text-align: center; }
+.stufe { min-width: 0; }
+.geehrte { font-weight: 700; font-size: 1.2em; padding: .4em .2em; overflow-wrap: anywhere; }
+.geehrte.viele { font-size: .8em; }
+.sockel { display: flex; flex-direction: column; justify-content: center; align-items: center; background: var(--medaille); color: #17263a; border-radius: .5em .5em 0 0; font-weight: 700; min-height: 3.5em; }
+.sockel .rang { font-size: 1.6em; line-height: 1.1; min-width: 0; }
+.stufe.platz1 .sockel { min-height: 8em; } .stufe.platz2 .sockel { min-height: 5.5em; }
+.beamer .podest { font-size: 1.2em; min-height: 66vh; }
+.beamer .rangliste li { font-size: 1.15em; }
+.beamer .rangliste.lang li { font-size: .85em; padding-block: .35em; }
+@media (min-width: 60rem) { .beamer .rangliste.lang { columns: 2; column-gap: 1em; } }
+@media (min-width: 90rem) { .beamer .rangliste.lang { columns: 3; column-gap: 1em; } }

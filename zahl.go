@@ -55,7 +55,7 @@ func zahlText(z float64) string {
 
 // hoechstens vergleicht mit etwas Luft: 0,1 + 0,2 ist im Rechner nicht genau 0,3.
 func hoechstens(a, b float64) bool {
-	return a <= b+1e-9*max(math.Abs(a), math.Abs(b))
+	return a <= b || gleichWeit(a, b)
 }
 
 // runden entfernt Rechenreste wie 0,30000000000000004.

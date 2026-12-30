@@ -5,9 +5,15 @@ verbinden("/api/beamer/live", (a) => {
       el("p", {}, "Es ist noch kein Quiz gestartet.")));
   }
   if (a.phase === "warten") return warten(a);
+  if (a.phase === "zwischenstand") {
+    const liste = a.rangliste || [];
+    return zeigen(el("h1", {}, "Zwischenstand"), tabelle(liste),
+      a.anzahl > liste.length && el("p", { class: "fuss" }, "Deinen Platz siehst du auf deinem Gerät."));
+  }
+  if (a.phase === "siegerehrung") return zeigen(el("h1", { class: "zentriert" }, "Siegerehrung"), podest(a.podest));
   if (a.phase === "ende") {
-    return zeigen(el("section", { class: "mitte" }, el("h1", {}, "Geschafft!"),
-      el("p", {}, "Danke fürs Mitmachen. Dein Ergebnis steht auf deinem Gerät.")));
+    return zeigen(el("h1", { class: "zentriert" }, a.podest ? "Herzlichen Glückwunsch!" : "Geschafft!"),
+      tabelle(a.rangliste));
   }
   const f = a.frage;
   zeigen(

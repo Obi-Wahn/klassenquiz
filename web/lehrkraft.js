@@ -80,7 +80,9 @@ function spiel(a) {
   const letzte = f && f.nr + 1 === f.von;
   const naechster = {
     warten: "Erste Frage zeigen", frage: "Auflösen",
-    aufloesung: letzte ? "Quiz abschließen" : "Nächste Frage",
+    aufloesung: !letzte ? "Zwischenstand zeigen" : a.naechsterPlatz ? "Siegerehrung: Platz " + a.naechsterPlatz + " zeigen" : "Tabelle zeigen",
+    zwischenstand: "Nächste Frage",
+    siegerehrung: a.naechsterPlatz ? "Platz " + a.naechsterPlatz + " zeigen" : "Tabelle zeigen",
   }[a.phase];
   zeigen(
     el("header", { class: "kopf" }, el("strong", {}, a.titel),
@@ -93,7 +95,10 @@ function spiel(a) {
       el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
       el("h1", { class: "frage" }, f.text), bildZurFrage(f), antwortbereich(f, a.geantwortet),
       el("p", {}, ergebnissatz(f, a.geantwortet, a.anzahl))),
+    a.phase === "zwischenstand" && el("h1", {}, "Zwischenstand"),
+    a.phase === "siegerehrung" && el("h1", {}, "Siegerehrung"),
     a.phase === "ende" && el("h1", {}, "Ergebnis"),
+    podest(a.podest),
     el("div", { class: "aktionen" },
       naechster && el("button", { class: "haupt", onclick: () => tun("weiter", { stand: a.stand }) }, naechster),
       el("button", {
@@ -102,11 +107,11 @@ function spiel(a) {
           sicher = "beenden"; zeichnen();
         },
       }, a.phase === "ende" ? "Fertig, Ergebnisse löschen" : sicher === "beenden" ? "Wirklich abbrechen und alles löschen?" : "Quiz abbrechen")),
-    el("h2", {}, mehrzahl(a.anzahl, "Teilnehmer", "Teilnehmer")),
-    el("ul", { class: "liste schmal" }, teilnehmer.map((t) => el("li", {},
+    tabelle(a.rangliste, a.phase === "ende" && a.fragen),
+    a.phase !== "ende" && el("h2", {}, mehrzahl(a.anzahl, "Teilnehmer", "Teilnehmer")),
+    a.phase !== "ende" && el("ul", { class: "liste schmal" }, teilnehmer.map((t) => el("li", {},
       el("span", {}, t.name, !t.verbunden && el("span", { class: "leise" }, " · nicht verbunden")),
-      a.phase === "ende" ? el("strong", {}, t.richtig + " von " + a.fragen)
-        : el("span", { class: "rechts" }, t.eingabe && el("span", { class: t.warRichtig ? "haken" : "" }, (t.warRichtig ? "✓ " : "") + t.eingabe),
+      el("span", { class: "rechts" }, t.eingabe && el("span", { class: t.warRichtig ? "haken" : "" }, (t.warRichtig ? "✓ " : "") + t.eingabe),
           t.eingabe && !t.warRichtig && f.typ === "text" && el("button", {
             class: "klein", "aria-label": "Antwort von " + t.name + " gelten lassen",
             onclick: () => tun("gelten", { id: t.id, stand: a.stand }),

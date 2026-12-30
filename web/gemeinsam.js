@@ -97,7 +97,7 @@ function antwortbereich(f, anzahl) {
 function aufgabe(f) {
   if (f.typ === "text") return "Tippe deine Antwort ein.";
   return "Schätze" + (f.einheit ? " in " + f.einheit : "") + "." +
-    (f.amNaechsten ? " Wer am nächsten dran ist, gewinnt." : "");
+    (f.amNaechsten ? " Je näher, desto mehr Punkte." : "");
 }
 
 function ergebnissatz(f, geantwortet, anzahl) {
