@@ -50,6 +50,7 @@ function verbinden(pfad, beiAnsicht) {
     quelle = new EventSource(pfad);
     quelle.onopen = lebt;
     quelle.addEventListener("puls", lebt);
+    quelle.addEventListener("uhr", (e) => { if (typeof uhrStellen === "function") uhrStellen(Number(e.data)); });
     quelle.onmessage = (e) => {
       lebt();
       if (e.data === letzte) return; // nach einem Neuaufbau nichts überschreiben

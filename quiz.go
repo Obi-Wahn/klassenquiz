@@ -39,13 +39,17 @@ type Frage struct {
 	Einheit  string
 
 	Loesungen []string // eingetippte Antwort: alles, was als richtig gilt
+	Zeit      int      // Zeitlimit in Sekunden, 0: wie beim Quiz, ohneZeitlimit: keins
 	Notizen   []string // Zeilen mit #, damit der Editor sie nicht verliert
 }
 
 type Quiz struct {
 	Titel   string
 	Notizen []string
-	Fragen  []Frage
+	Zeit    int // Zeitlimit für alle Fragen in Sekunden, 0: keins
+	// Schnelle richtige Antworten bringen keine zusätzlichen Punkte
+	OhneTempo bool
+	Fragen    []Frage
 }
 
 func wahrFalsch(f *Frage, wahr bool) {
@@ -88,6 +92,8 @@ func bildnameGueltig(name string) bool {
 // quizLesen liest das Textformat:
 //
 //	Titel: Hauptstädte
+//	Zeit: 30
+//	Tempo: aus
 //
 //	Frage: Wie heißt die Hauptstadt von Frankreich?
 //	+ Paris
@@ -105,6 +111,7 @@ func bildnameGueltig(name string) bool {
 //	Bild: turm.jpg
 //	Lösung: Eiffelturm
 //
+// „Zeit:“ geht auch bei einer einzelnen Frage, dort auch „Zeit: ohne“.
 // „+“ steht vor richtigen, „-“ vor falschen Antworten. Zeilen mit „#“ sind Notizen.
 func quizLesen(roh []byte) (*Quiz, error) {
 	roh = bytes.TrimPrefix(roh, []byte("\xef\xbb\xbf"))
@@ -159,6 +166,30 @@ func quizLesen(roh []byte) (*Quiz, error) {
 			}
 			frage, anfang = &Frage{Text: wert, Notizen: notizen}, nr
 			notizen = nil
+			continue
+		case "tempo:":
+			if frage != nil {
+				return nil, fehler("„Tempo:“ gilt für das ganze Quiz und steht vor der ersten Frage")
+			}
+			an := strings.EqualFold(wert, "an")
+			if !an && !strings.EqualFold(wert, "aus") {
+				return nil, fehler("Bei „Tempo:“ steht „an“ oder „aus“")
+			}
+			q.OhneTempo = !an
+			q.Notizen, notizen = append(q.Notizen, notizen...), nil
+			continue
+		case "zeit:":
+			zeit, err := zeitLesen(wert)
+			if err != nil {
+				return nil, fehler("%w", err)
+			}
+			if frage == nil {
+				q.Zeit = max(zeit, 0)
+				q.Notizen, notizen = append(q.Notizen, notizen...), nil
+			} else {
+				frage.Zeit = zeit
+				frage.Notizen, notizen = append(frage.Notizen, notizen...), nil
+			}
 			continue
 		}
 		if frage == nil {
@@ -243,6 +274,12 @@ func quizSchreiben(q *Quiz) []byte {
 		zeile(n)
 	}
 	zeile("Titel:", q.Titel)
+	if q.Zeit > 0 {
+		zeile("Zeit:", zeitText(q.Zeit))
+	}
+	if q.OhneTempo {
+		zeile("Tempo: aus")
+	}
 	for _, f := range q.Fragen {
 		zeile()
 		for _, n := range f.Notizen {
@@ -251,6 +288,9 @@ func quizSchreiben(q *Quiz) []byte {
 		zeile("Frage:", f.Text)
 		if f.Bild != "" {
 			zeile("Bild:", f.Bild)
+		}
+		if f.Zeit != 0 {
+			zeile("Zeit:", zeitText(f.Zeit))
 		}
 		switch f.Typ {
 		case typAuswahl:

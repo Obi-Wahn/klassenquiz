@@ -19,7 +19,7 @@ verbinden("/api/beamer/live", (a) => {
   zeigen(
     el("header", { class: "kopf" }, el("span", {}, "Frage " + (f.nr + 1) + " von " + f.von),
       el("span", {}, "Noch dabei sein: ", el("strong", {}, ohneHttp(a.adresse)), " · Code ", el("strong", {}, a.code))),
-    el("h1", { class: "frage" }, f.text),
+    el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)),
     f.mehrere && el("p", { class: "leise" }, "Mehrere Antworten sind richtig."),
     el("div", { class: f.bild ? "mit-bild" : "" }, bildZurFrage(f), antwortbereich(f, a.geantwortet)),
     el("p", { class: "fuss" }, ergebnissatz(f, a.geantwortet, a.anzahl)));
@@ -38,6 +38,7 @@ function warten(a) {
         el("p", { class: "adresse" }, ohneHttp(a.adresse)),
         el("p", {}, "Code"),
         el("p", { class: "code" }, a.code))),
+    a.tempoMax && el("p", {}, tempoHinweis(a)),
     el("p", { class: "leise" }, namen.length ? mehrzahl(a.anzahl, "ist", "sind") + " dabei" : "Noch ist niemand dabei."),
     el("ul", { class: "namen" }, namen.map((t) => el("li", {}, t.name))));
 }

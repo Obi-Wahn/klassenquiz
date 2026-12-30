@@ -129,7 +129,7 @@ func TestGanzeRunde(t *testing.T) {
 	if fmt.Sprint(b.Frage.Verteilung, b.Frage.AllesRichtig, b.Geantwortet) != "[1 0 1 0] 1 2" {
 		t.Errorf("%+v", b.Frage)
 	}
-	if v, _ := anna.live("/api/schueler/live", jede); !*v.WarRichtig || v.Plus != punkteRichtig {
+	if v, _ := anna.live("/api/schueler/live", jede); !*v.WarRichtig || v.Plus != punkteRichtig+punkteTempo || v.PlusTempo != punkteTempo {
 		t.Error("Anna lag richtig")
 	}
 
@@ -157,7 +157,7 @@ func TestGanzeRunde(t *testing.T) {
 	}
 	lehrer.weiter()
 	e, _ := lehrer.live("/api/lehrkraft/live", jede)
-	if e.Phase != phaseEnde || e.Rangliste[0].Richtig != 2 || e.Rangliste[0].Punkte != 2*punkteRichtig || e.Rangliste[1].Punkte != 0 {
+	if e.Phase != phaseEnde || e.Rangliste[0].Richtig != 2 || e.Rangliste[0].Punkte != 2*(punkteRichtig+punkteTempo) || e.Rangliste[1].Punkte != 0 {
 		t.Errorf("%+v", e)
 	}
 	lehrer.soll(200, "/api/lehrkraft/beenden", `{}`)

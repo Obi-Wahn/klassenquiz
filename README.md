@@ -6,6 +6,7 @@
 
 - **Fünf Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen
 - **Frageneditor** im Browser, dazu zwei Beispiel-Quizze zum Ausprobieren
+- **Zeitlimit** je Frage mit Countdown, dazu **Tempo-Punkte** für schnelle richtige Antworten
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
 - **Datensparsam:** Spitznamen genügen, Namen und Antworten werden nicht gespeichert
 - Läuft unter **Windows, macOS, Linux und auf dem Raspberry Pi**, allein oder mit der [Schulapp-Zentrale](#mit-der-schulapp-zentrale)
@@ -59,7 +60,11 @@ Die PIN der Lehrkraft steht auf der Karte unter **Lehrer-PIN**. Dort lässt sie 
 3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern.
 4. Nach der letzten Frage folgt die **Siegerehrung**: Platz 3, 2 und 1 erscheinen nacheinander auf dem Beamer, danach die Tabelle mit allen.
 
-**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Tempo zählt nicht. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
+**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
+
+**Tempo:** Wer schnell richtig antwortet, bekommt bis zu 5 Punkte extra. Die Zeit für eine Frage ist in fünf gleiche Abschnitte geteilt: im ersten gibt es 5 Punkte dazu, im zweiten 4, im letzten noch 1. Bei einer Frage ohne Zeitlimit gelten dafür 30 Sekunden, danach bleibt es bei 10 Punkten. Ändert ein Kind seine Antwort, zählt die Zeit der letzten Änderung. Bei Schätzfragen, bei denen die nächste Schätzung gewinnt, zählt nur die Genauigkeit. Für ein Quiz ohne Zeitdruck lässt sich das Tempo im Frageneditor abschalten.
+
+**Zeitlimit:** Im Frageneditor für das ganze Quiz oder für einzelne Fragen einstellen. Beamer und Geräte zeigen die Restzeit, danach löst das Quiz von selbst auf. Was dann schon ausgewählt oder getippt, aber noch nicht abgeschickt ist, zählt mit. Mit **Uhr stoppen** läuft die Frage ohne Limit weiter, zum Beispiel bei einer Störung.
 
 Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen eigenen Platz auf seinem Gerät. Die Tabelle am Ende zeigt alle Namen.
 
@@ -93,6 +98,7 @@ Jedes Quiz ist eine Textdatei (`.txt`, UTF-8) im Ordner `daten/quizze` neben dem
 
 ```
 Titel: Frankreich
+Zeit: 30
 
 Frage: Wie heißt die Hauptstadt?
 + Paris
@@ -106,6 +112,7 @@ Frage: Wie hoch ist der Eiffelturm?
 Schätzen: 330
 Toleranz: 20
 Einheit: m
+Zeit: 60
 
 Frage: Welches Bauwerk ist das?
 Bild: turm.jpg
@@ -113,7 +120,7 @@ Lösung: Eiffelturm
 Lösung: Tour Eiffel
 ```
 
-`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
+`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. `Zeit:` nennt das Zeitlimit in Sekunden, vor der ersten Frage für das ganze Quiz, sonst für eine Frage (`Zeit: ohne` nimmt sie aus). `Tempo: aus` vor der ersten Frage schaltet die Tempo-Punkte ab. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
 
 ## Optionen
 

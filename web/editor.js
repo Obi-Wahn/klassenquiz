@@ -5,7 +5,7 @@ const arten = {
   auswahl: "Vier Antworten", "wahr-falsch": "Wahr oder falsch", schaetzen: "Schätzfrage",
   bild: "Bilderrätsel", text: "Antwort eintippen",
 };
-let quiz = { datei: new URLSearchParams(location.search).get("datei") || "", stand: "", titel: "", notizen: [], fragen: [] };
+let quiz = { datei: new URLSearchParams(location.search).get("datei") || "", stand: "", titel: "", zeit: 0, ohneTempo: false, notizen: [], fragen: [] };
 let naechsteId = 1;
 let geaendert = false;
 let laeuft = 0;     // laufende Bild-Uploads
@@ -33,12 +33,12 @@ function melden(text, istFehler) {
 // Alle Felder bleiben erhalten, auch wenn die Frageart zwischendurch wechselt.
 function neueFrage(art) {
   return { id: naechsteId++, art, weise: "auswahl", text: "", bild: "", antworten: ["", "", "", ""], richtig: [],
-    wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", notizen: [] };
+    wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", zeit: 0, notizen: [] };
 }
 
 function vomServer(e) {
   const f = neueFrage(e.typ);
-  Object.assign(f, { text: e.text, bild: e.bild, zahl: e.zahl, toleranz: e.toleranz, genau: e.toleranz !== "", einheit: e.einheit, notizen: e.notizen || [] });
+  Object.assign(f, { text: e.text, bild: e.bild, zahl: e.zahl, toleranz: e.toleranz, genau: e.toleranz !== "", einheit: e.einheit, zeit: e.zeit, notizen: e.notizen || [] });
   f.loesungen = (e.loesungen || []).join("\n");
   if (e.typ === "auswahl") { f.antworten = e.antworten.concat(f.antworten).slice(0, Math.max(4, e.antworten.length)); f.richtig = e.richtig; }
   if (e.typ === "wahr-falsch") f.wahr = e.richtig[0] === 0;
@@ -50,7 +50,7 @@ const typ = (f) => (f.art === "bild" ? f.weise : f.art);
 
 function zumServer(f) {
   const t = typ(f);
-  return { typ: t, text: f.text, bild: f.bild, notizen: f.notizen, einheit: f.einheit, zahl: f.zahl,
+  return { typ: t, text: f.text, bild: f.bild, zeit: f.zeit, notizen: f.notizen, einheit: f.einheit, zahl: f.zahl,
     toleranz: f.genau ? f.toleranz.trim() || "0" : "",
     antworten: t === "auswahl" ? f.antworten : [],
     richtig: t === "auswahl" ? f.richtig : f.wahr === null ? [] : [f.wahr ? 0 : 1],
@@ -95,7 +95,28 @@ function karte(f, nr) {
     f.art === "bild" && el("fieldset", {}, el("legend", {}, "Wie antwortet die Klasse?"),
       radio(id + "weise", "wählt eine Antwort aus", f.weise === "auswahl", () => { f.weise = "auswahl"; merken(); zeichnen(id + "weise0"); }, 0),
       radio(id + "weise", "tippt die Antwort ein", f.weise === "text", () => { f.weise = "text"; merken(); zeichnen(id + "weise1"); }, 1)),
-    { auswahl: antwortfelder, "wahr-falsch": wahrFalsch, schaetzen: schaetzfelder, text: loesungsfeld }[typ(f)](f, id));
+    { auswahl: antwortfelder, "wahr-falsch": wahrFalsch, schaetzen: schaetzfelder, text: loesungsfeld }[typ(f)](f, id),
+    el("div", { class: "zeitfeld" }, el("label", { for: id + "zeit" }, "Zeitlimit"),
+      zeitwahl(id + "zeit", f.zeit, [[0, quiz.zeit ? "wie im ganzen Quiz (" + quiz.zeit + " Sekunden)" : "wie im ganzen Quiz (ohne)"], [-1, "ohne"]], (n) => { f.zeit = n; merken(); })));
+}
+
+// Auswahl für ein Zeitlimit. Von Hand eingetragene Zeiten bleiben wählbar.
+function zeitwahl(id, wert, besondere, beiWahl) {
+  const zeiten = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300];
+  if (wert > 0 && !zeiten.includes(wert)) zeiten.push(wert);
+  const feld = el("select", { id, onchange: () => beiWahl(Number(feld.value)) },
+    besondere.concat(zeiten.sort((a, b) => a - b).map((n) => [n, n + " Sekunden"]))
+      .map(([n, text]) => el("option", { value: n, selected: n === wert }, text)));
+  return feld;
+}
+
+function spielregeln() {
+  const tempo = el("input", { type: "checkbox", checked: !quiz.ohneTempo, onchange: () => { quiz.ohneTempo = !tempo.checked; merken(); } });
+  return el("section", { class: "karte" },
+    el("div", { class: "zeitfeld" }, el("label", { for: "zeit" }, "Zeitlimit für alle Fragen"),
+      zeitwahl("zeit", quiz.zeit, [[0, "ohne"]], (n) => { quiz.zeit = n; merken(); zeichnen("zeit"); })),
+    el("p", { class: "leise" }, "Ist die Zeit um, löst das Quiz von selbst auf. Bei jeder Frage lässt sich etwas anderes einstellen."),
+    el("label", { class: "wahl" }, tempo, "Schnelle richtige Antworten bekommen bis zu 5 Punkte extra"));
 }
 
 function radio(gruppe, text, an, beiWahl, nr) {
@@ -214,7 +235,7 @@ async function speichern() {
   try {
     const antwort = await fetch("/api/lehrkraft/speichern", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ datei: quiz.datei, stand: quiz.stand, titel: quiz.titel, notizen: quiz.notizen, fragen: abgeschickt.map(zumServer) }),
+      body: JSON.stringify({ datei: quiz.datei, stand: quiz.stand, titel: quiz.titel, zeit: quiz.zeit, ohneTempo: quiz.ohneTempo, notizen: quiz.notizen, fragen: abgeschickt.map(zumServer) }),
     }).catch(() => { throw new Error("Keine Verbindung zum Quiz-Programm. Es ist noch nichts gespeichert."); });
     const inhalt = await antwort.json().catch(() => ({}));
     if (antwort.status === 401) throw neuAnmelden();
@@ -262,7 +283,7 @@ function aufbauen() {
   zeigen(
     el("header", { class: "kopf" }, el("a", { href: "/lehrkraft", class: "knopf klein" }, "← Zur Quiz-Auswahl"), loeschen),
     el("h1", {}, quiz.datei ? "Quiz bearbeiten" : "Neues Quiz"),
-    el("label", { for: "titel", class: "feld" }, "Titel"), titel,
+    el("label", { for: "titel", class: "feld" }, "Titel"), titel, spielregeln(),
     liste,
     el("h2", {}, "Frage hinzufügen"),
     el("div", { class: "aktionen" }, Object.entries(arten).map(([art, name]) => el("button", {

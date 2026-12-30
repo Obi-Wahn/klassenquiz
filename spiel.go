@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -39,6 +40,8 @@ type abgabe struct {
 	wahl []int
 	text string
 	zahl float64
+	// von der Frage bis zur letzten Änderung der Antwort
+	dauer time.Duration
 }
 
 // Spiel ist eine laufende Runde. Sie liegt nur im Arbeitsspeicher:
@@ -50,8 +53,10 @@ type Spiel struct {
 	nr         int // aktuelle Frage, ab 0
 	teilnehmer []*Teilnehmer
 	letzteID   int
-	bildmarke  string // geheim, bis die Frage zu sehen ist
-	enthuellt  int    // Siegerehrung: bester schon gezeigter Platz
+	bildmarke  string    // geheim, bis die Frage zu sehen ist
+	enthuellt  int       // Siegerehrung: bester schon gezeigter Platz
+	beginn     time.Time // der aktuellen Frage
+	ende       time.Time // des Zeitlimits, sonst leer
 }
 
 func neuesSpiel(q *Quiz) *Spiel {
@@ -127,7 +132,7 @@ func (s *Spiel) antworten(t *Teilnehmer, nr int, wahl []int, text string) error 
 		if err != nil {
 			return err
 		}
-		t.antworten[nr] = abgabe{zahl: zahl}
+		s.abgeben(t, abgabe{zahl: zahl})
 		return nil
 	case typText:
 		if text == "" {
@@ -136,7 +141,7 @@ func (s *Spiel) antworten(t *Teilnehmer, nr int, wahl []int, text string) error 
 		if utf8.RuneCountInString(text) > maxEingabe {
 			return errors.New("Die Antwort ist zu lang.")
 		}
-		t.antworten[nr] = abgabe{text: text}
+		s.abgeben(t, abgabe{text: text})
 		return nil
 	}
 	wahl = slices.Clone(wahl)
@@ -146,7 +151,7 @@ func (s *Spiel) antworten(t *Teilnehmer, nr int, wahl []int, text string) error 
 		(len(f.Richtig) == 1 && len(wahl) != 1) {
 		return errors.New("Diese Auswahl geht hier nicht.")
 	}
-	t.antworten[nr] = abgabe{wahl: wahl}
+	s.abgeben(t, abgabe{wahl: wahl})
 	return nil
 }
 
@@ -155,7 +160,7 @@ func (s *Spiel) antworten(t *Teilnehmer, nr int, wahl []int, text string) error 
 func (s *Spiel) weiter() {
 	switch s.phase {
 	case phaseWarten:
-		s.phase = phaseFrage
+		s.frageZeigen()
 	case phaseFrage:
 		s.phase = phaseAufloesung
 	case phaseAufloesung:
@@ -166,7 +171,7 @@ func (s *Spiel) weiter() {
 		}
 	case phaseZwischenstand:
 		s.nr++
-		s.phase = phaseFrage
+		s.frageZeigen()
 	case phaseSiegerehrung:
 		s.ehren()
 	}
@@ -246,6 +251,9 @@ type ansichtFrage struct {
 	Einheit   string   `json:"einheit,omitempty"`
 	// Schätzfrage ohne Toleranz: Die nächste Schätzung bekommt den Punkt
 	AmNaechsten bool `json:"amNaechsten,omitempty"`
+	// Serverzeit in Millisekunden, Ende nur bei laufendem Zeitlimit
+	Beginn int64 `json:"beginn"`
+	Ende   int64 `json:"ende,omitempty"`
 	// erst bei der Auflösung:
 	Richtig      []int  `json:"richtig,omitempty"`
 	Verteilung   []int  `json:"verteilung,omitempty"`
@@ -275,6 +283,7 @@ type ansicht struct {
 	Geantwortet int                 `json:"geantwortet"`
 	Fragen      int                 `json:"fragen,omitempty"`
 	Rangliste   []rang              `json:"rangliste,omitempty"`
+	TempoMax    int                 `json:"tempoMax,omitempty"` // höchster Tempo-Bonus, 0 = Tempo zählt nicht
 	Podest      []rang              `json:"podest,omitempty"`
 	// nur Lehrkraft
 	NaechsterPlatz int           `json:"naechsterPlatz,omitempty"`
@@ -288,7 +297,8 @@ type ansicht struct {
 	Eingabe    string `json:"eingabe,omitempty"`
 	WarRichtig *bool  `json:"warRichtig,omitempty"`
 	Ich        *rang  `json:"ich,omitempty"`
-	Plus       int    `json:"plus,omitempty"` // Punkte für die aktuelle Frage
+	Plus       int    `json:"plus,omitempty"`      // Punkte für die aktuelle Frage
+	PlusTempo  int    `json:"plusTempo,omitempty"` // davon für das Tempo
 }
 
 // frageAnsicht gibt die Lösung erst bei der Auflösung heraus.
@@ -300,6 +310,12 @@ func (s *Spiel) frageAnsicht(verteilung bool) *ansichtFrage {
 	a := &ansichtFrage{Nr: s.nr, Von: len(s.quiz.Fragen), Typ: f.Typ, Text: f.Text,
 		Antworten: f.Antworten, Mehrere: len(f.Richtig) > 1,
 		Einheit: f.Einheit, AmNaechsten: f.Typ == typSchaetzen && f.Toleranz == nil}
+	if s.phase == phaseFrage && !s.beginn.IsZero() {
+		a.Beginn = s.beginn.UnixMilli()
+		if !s.ende.IsZero() {
+			a.Ende = s.ende.UnixMilli()
+		}
+	}
 	if f.Bild != "" {
 		a.Bild = "/api/bild/" + s.bildname()
 	}
@@ -367,7 +383,7 @@ func (s *Spiel) eingabe(t *Teilnehmer) string {
 // gemeinsam ist, was Beamer und Lehrkraft beide sehen.
 func (s *Spiel) gemeinsam() ansicht {
 	a := ansicht{Phase: s.phase, Titel: s.quiz.Titel, Code: s.Code, Frage: s.frageAnsicht(true),
-		Anzahl: len(s.teilnehmer), Fragen: len(s.quiz.Fragen)}
+		Anzahl: len(s.teilnehmer), Fragen: len(s.quiz.Fragen), TempoMax: s.tempoMax()}
 	for _, t := range s.teilnehmer {
 		_, geantwortet := t.antworten[s.nr]
 		if geantwortet {
@@ -423,7 +439,7 @@ func (s *Spiel) lehrkraftAnsicht() ansicht {
 
 func (s *Spiel) schuelerAnsicht(t *Teilnehmer) ansicht {
 	a := ansicht{Phase: s.phase, Titel: s.quiz.Titel, Name: t.Name, Frage: s.frageAnsicht(false),
-		Fragen: len(s.quiz.Fragen)}
+		Fragen: len(s.quiz.Fragen), TempoMax: s.tempoMax()}
 	switch s.phase {
 	case phaseFrage:
 		a.Wahl, a.Eingabe = t.antworten[s.nr].wahl, s.eingabe(t)
@@ -431,7 +447,7 @@ func (s *Spiel) schuelerAnsicht(t *Teilnehmer) ansicht {
 		a.Wahl, a.Eingabe = t.antworten[s.nr].wahl, s.eingabe(t)
 		richtig := s.hatRichtig(t, s.nr)
 		a.WarRichtig = &richtig
-		a.Plus = s.punkte(t, s.nr)
+		a.Plus, a.PlusTempo = s.punkte(t, s.nr), s.tempoBonus(t, s.nr)
 	case phaseZwischenstand, phaseEnde: // während der Siegerehrung bleibt der Platz geheim
 		for _, r := range s.rangliste() {
 			if r.id == t.ID {
