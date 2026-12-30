@@ -110,6 +110,7 @@ function spiel(a) {
     a.phase === "ende" && el("p", {}, a.uebende ? mehrzahl(a.uebende, "Kind übt", "Kinder üben") + " gerade auf dem eigenen Gerät. Mit „Fertig“ endet auch das Üben."
       : "Die Kinder können die Fragen jetzt auf ihren Geräten üben, bis du auf „Fertig“ tippst."),
     tabelle(a.rangliste, a.phase === "ende" && a.fragen),
+    auswertung(a.auswertung),
     a.phase !== "ende" && el("h2", {}, mehrzahl(a.anzahl, "Teilnehmer", "Teilnehmer")),
     a.phase !== "ende" && el("ul", { class: "liste schmal" }, teilnehmer.map((t) => el("li", {},
       el("span", {}, t.name, !t.verbunden && el("span", { class: "leise" }, " · nicht verbunden")),
