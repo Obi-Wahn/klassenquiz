@@ -21,6 +21,8 @@ verbinden("/api/beamer/live", (a) => {
       el("span", {}, "Noch dabei sein: ", el("strong", {}, ohneHttp(a.adresse)), " · Code ", el("strong", {}, a.code))),
     el("h1", { class: "frage" }, f.text),
     f.mehrere && el("p", { class: "leise" }, "Mehrere Antworten sind richtig."),
+    zumOrdnen(f) && !geloest(f) && el("p", { class: "leise" }, aufgabe(f)),
+    tonZurFrage(f),
     el("div", { class: f.bild ? "mit-bild" : "" }, bildZurFrage(f), antwortbereich(f, a.geantwortet)),
     el("p", { class: "fuss" }, ergebnissatz(f, a.geantwortet, a.anzahl)));
 });

@@ -31,6 +31,11 @@ type frageEingabe struct {
 	Einheit   string   `json:"einheit"`
 	Loesungen []string `json:"loesungen"`
 	Notizen   []string `json:"notizen"`
+
+	Links      []string `json:"links"`
+	Ton        string   `json:"ton"`
+	TonGeraete bool     `json:"tonGeraete"`
+	Aufdecken  string   `json:"aufdecken"` // Sekunden je Teil, „von Hand“ oder leer
 }
 
 type quizEingabe struct {
@@ -55,6 +60,13 @@ func (e *frageEingabe) frage() (*Frage, error) {
 	f := &Frage{Typ: e.Typ, Text: einzeilig(e.Text), Bild: e.Bild, Notizen: notizenSaeubern(e.Notizen)}
 	if f.Text == "" {
 		return nil, errors.New("Hier fehlt der Text der Frage")
+	}
+	f.Ton, f.TonGeraete = e.Ton, e.TonGeraete && e.Ton != ""
+	if e.Aufdecken != "" {
+		var err error
+		if f.Aufdecken, err = aufdeckenLesen(e.Aufdecken); err != nil {
+			return nil, err
+		}
 	}
 	switch e.Typ {
 	case typAuswahl:
@@ -108,6 +120,10 @@ func (e *frageEingabe) frage() (*Frage, error) {
 		if len(f.Loesungen) == 0 {
 			return nil, errors.New("Hier fehlt die richtige Antwort")
 		}
+	case typReihenfolge, typZuordnen:
+		if err := e.ordnenAusEditor(f); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, errors.New("Diese Frageart gibt es nicht")
 	}
@@ -116,7 +132,11 @@ func (e *frageEingabe) frage() (*Frage, error) {
 
 func eingabeAus(f Frage) frageEingabe {
 	e := frageEingabe{Typ: f.Typ, Text: f.Text, Bild: f.Bild, Antworten: f.Antworten, Richtig: f.Richtig,
-		Einheit: f.Einheit, Loesungen: f.Loesungen, Notizen: f.Notizen}
+		Einheit: f.Einheit, Loesungen: f.Loesungen, Notizen: f.Notizen,
+		Links: f.Links, Ton: f.Ton, TonGeraete: f.TonGeraete}
+	if f.Aufdecken != 0 {
+		e.Aufdecken = aufdeckenText(f.Aufdecken)
+	}
 	if f.Typ == typSchaetzen {
 		e.Zahl = zahlText(f.Zahl)
 		if f.Toleranz != nil {
@@ -192,6 +212,11 @@ func (s *Server) quizSpeichern(w http.ResponseWriter, r *http.Request) {
 				err = errors.New("Das Bild fehlt. Bitte neu auswählen")
 			}
 		}
+		if err == nil && f.Ton != "" {
+			if _, _, fehler := s.tonLesen(f.Ton); fehler != nil {
+				err = errors.New("Der Ton fehlt. Bitte neu auswählen")
+			}
+		}
 		if err != nil {
 			antworten(w, http.StatusUnprocessableEntity, map[string]any{"fehler": err.Error(), "frage": i})
 			return
@@ -220,7 +245,7 @@ func (s *Server) quizSpeichern(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusInternalServerError, "Das Speichern hat nicht geklappt: "+err.Error())
 		return
 	}
-	s.bilderAufraeumen()
+	s.dateienAufraeumen()
 	s.melden()
 	antworten(w, http.StatusOK, map[string]string{"datei": ein.Datei, "stand": pruefsumme(roh)})
 }
@@ -236,7 +261,7 @@ func (s *Server) quizLoeschen(w http.ResponseWriter, r *http.Request) {
 			ablehnen(w, http.StatusInternalServerError, "Das Löschen hat nicht geklappt: "+err.Error())
 			return
 		}
-		s.bilderAufraeumen()
+		s.dateienAufraeumen()
 	}
 	s.melden()
 	antworten(w, http.StatusOK, map[string]bool{"ok": true})
@@ -276,7 +301,7 @@ func (s *Server) freierName(titel string) string {
 var bildtypen = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 
 func (s *Server) bildLesen(name string) (roh []byte, typ string, err error) {
-	if !bildnameGueltig(name) {
+	if !dateinameGueltig(name) {
 		return nil, "", errors.New("ungültiger Bildname")
 	}
 	if roh, err = os.ReadFile(filepath.Join(s.quizOrdner, bilderOrdner, name)); err != nil {
@@ -303,11 +328,26 @@ func (s *Server) bildSenden(w http.ResponseWriter, name string) {
 // bildDerFrage zeigt der Klasse nur das Bild der laufenden Frage.
 func (s *Server) bildDerFrage(w http.ResponseWriter, r *http.Request) {
 	name := ""
+	var sichtbar []int
 	s.mu.Lock()
 	if s.spiel != nil && s.spiel.frageAnsicht(false) != nil && r.PathValue("name") == s.spiel.bildname() {
-		name = s.spiel.frage().Bild
+		name, sichtbar = s.spiel.frage().Bild, s.spiel.sichtbar()
 	}
 	s.mu.Unlock()
+	if sichtbar != nil {
+		roh, _, err := s.bildLesen(name)
+		if err == nil {
+			roh, err = s.verdeckteBilder.holen(name, roh, sichtbar)
+		}
+		if err != nil { // nie ersatzweise das ganze Bild zeigen
+			http.Error(w, "Bild nicht lesbar", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "private, max-age=3600") // die Zahl der Teile steht in der Adresse
+		w.Write(roh)
+		return
+	}
 	s.bildSenden(w, name)
 }
 
@@ -326,11 +366,7 @@ func (s *Server) bildHochladen(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusUnprocessableEntity, "Diese Datei ist kein Bild (möglich sind JPG, PNG, WebP und GIF).")
 		return
 	}
-	ordner := filepath.Join(s.quizOrdner, bilderOrdner)
-	name := "bild-" + pruefsumme(roh)[:20] + endung
-	if err = os.MkdirAll(ordner, 0o755); err == nil {
-		err = dateiSchreiben(filepath.Join(ordner, name), roh)
-	}
+	name, err := s.ablegen(bilderOrdner, "bild-", endung, roh)
 	if err != nil {
 		ablehnen(w, http.StatusInternalServerError, "Das Bild ließ sich nicht speichern: "+err.Error())
 		return
@@ -338,24 +374,26 @@ func (s *Server) bildHochladen(w http.ResponseWriter, r *http.Request) {
 	antworten(w, http.StatusOK, map[string]string{"bild": name})
 }
 
-var hochgeladen = regexp.MustCompile(`^bild-[0-9a-f]{20}\.(jpg|png|webp|gif)$`)
+var hochgeladen = regexp.MustCompile(`^(bild|ton)-[0-9a-f]{20}\.[a-z0-9]+$`)
 
-// bilderAufraeumen löscht hochgeladene Bilder, die kein Quiz mehr nennt. Von Hand abgelegte bleiben,
-// ebenso Bilder des letzten Tages: Sie können zu einem noch nicht gespeicherten Quiz gehören.
-func (s *Server) bilderAufraeumen() {
-	ordner := filepath.Join(s.quizOrdner, bilderOrdner)
-	bilder, _ := os.ReadDir(ordner)
-	var alt []string
-	for _, b := range bilder {
-		info, err := b.Info()
-		if err == nil && hochgeladen.MatchString(b.Name()) && time.Since(info.ModTime()) > 24*time.Hour {
-			alt = append(alt, b.Name())
+// dateienAufraeumen löscht hochgeladene Bilder und Töne, die kein Quiz mehr nennt. Von Hand abgelegte bleiben,
+// ebenso Dateien des letzten Tages: Sie können zu einem noch nicht gespeicherten Quiz gehören.
+func (s *Server) dateienAufraeumen() {
+	var alt []string // Pfade
+	for _, unter := range []string{bilderOrdner, tonOrdner} {
+		ordner := filepath.Join(s.quizOrdner, unter)
+		inhalt, _ := os.ReadDir(ordner)
+		for _, d := range inhalt {
+			info, err := d.Info()
+			if err == nil && hochgeladen.MatchString(d.Name()) && time.Since(info.ModTime()) > 24*time.Hour {
+				alt = append(alt, filepath.Join(ordner, d.Name()))
+			}
 		}
 	}
 	if len(alt) == 0 {
 		return
 	}
-	// Rohtext statt Quiz: Auch eine Datei mit Fehlern kann ein Bild noch brauchen
+	// Rohtext statt Quiz: Auch eine Datei mit Fehlern kann eine davon noch brauchen
 	var genannt strings.Builder
 	dateien, err := os.ReadDir(s.quizOrdner)
 	if err != nil {
@@ -374,9 +412,9 @@ func (s *Server) bilderAufraeumen() {
 	if s.spiel != nil {
 		genannt.Write(quizSchreiben(s.spiel.quiz))
 	}
-	for _, name := range alt {
-		if !strings.Contains(genannt.String(), name) {
-			os.Remove(filepath.Join(ordner, name))
+	for _, pfad := range alt {
+		if !strings.Contains(genannt.String(), filepath.Base(pfad)) {
+			os.Remove(pfad)
 		}
 	}
 }

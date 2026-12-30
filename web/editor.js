@@ -3,12 +3,13 @@
 
 const arten = {
   auswahl: "Vier Antworten", "wahr-falsch": "Wahr oder falsch", schaetzen: "Schätzfrage",
-  bild: "Bilderrätsel", text: "Antwort eintippen",
+  bild: "Bilderrätsel", text: "Antwort eintippen", reihenfolge: "Reihenfolge", zuordnen: "Zuordnen",
+  ton: "Hörfrage", puzzle: "Bild aufdecken",
 };
 let quiz = { datei: new URLSearchParams(location.search).get("datei") || "", stand: "", titel: "", notizen: [], fragen: [] };
 let naechsteId = 1;
 let geaendert = false;
-let laeuft = 0;     // laufende Bild-Uploads
+let laeuft = 0;     // laufende Uploads und Aufnahmen
 let sicher = "";    // Knopf, der auf die Bestätigung wartet
 let fehlerFrage = null;
 
@@ -33,7 +34,8 @@ function melden(text, istFehler) {
 // Alle Felder bleiben erhalten, auch wenn die Frageart zwischendurch wechselt.
 function neueFrage(art) {
   return { id: naechsteId++, art, weise: "auswahl", text: "", bild: "", antworten: ["", "", "", ""], richtig: [],
-    wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", notizen: [] };
+    wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", notizen: [],
+    schritte: ["", "", "", ""], paare: [["", ""], ["", ""], ["", ""], ["", ""]], ton: "", tonGeraete: false, takt: "5", vonHand: false };
 }
 
 function vomServer(e) {
@@ -42,17 +44,29 @@ function vomServer(e) {
   f.loesungen = (e.loesungen || []).join("\n");
   if (e.typ === "auswahl") { f.antworten = e.antworten.concat(f.antworten).slice(0, Math.max(4, e.antworten.length)); f.richtig = e.richtig; }
   if (e.typ === "wahr-falsch") f.wahr = e.richtig[0] === 0;
-  if (e.bild && (e.typ === "auswahl" || e.typ === "text")) { f.art = "bild"; f.weise = e.typ; }
+  if (e.typ === "reihenfolge") f.schritte = e.antworten.slice();
+  if (e.typ === "zuordnen") f.paare = e.links.map((l, i) => [l, e.antworten[i]]);
+  f.ton = e.ton; f.tonGeraete = e.tonGeraete;
+  f.vonHand = e.aufdecken === "von Hand";
+  if (e.aufdecken && !f.vonHand) f.takt = e.aufdecken;
+  if (e.typ === "auswahl" || e.typ === "text") {
+    f.weise = e.typ;
+    f.art = e.aufdecken ? "puzzle" : e.ton ? "ton" : e.bild ? "bild" : e.typ;
+  }
   return f;
 }
 
-const typ = (f) => (f.art === "bild" ? f.weise : f.art);
+const mitWeise = (f) => ["bild", "ton", "puzzle"].includes(f.art);
+const mussBild = (f) => f.art === "bild" || f.art === "puzzle";
+const typ = (f) => (mitWeise(f) ? f.weise : f.art);
 
 function zumServer(f) {
   const t = typ(f);
   return { typ: t, text: f.text, bild: f.bild, notizen: f.notizen, einheit: f.einheit, zahl: f.zahl,
     toleranz: f.genau ? f.toleranz.trim() || "0" : "",
-    antworten: t === "auswahl" ? f.antworten : [],
+    antworten: { auswahl: f.antworten, reihenfolge: f.schritte, zuordnen: f.paare.map((p) => p[1]) }[t] || [],
+    links: t === "zuordnen" ? f.paare.map((p) => p[0]) : [],
+    ton: f.ton, tonGeraete: f.tonGeraete, aufdecken: f.art !== "puzzle" ? "" : f.vonHand ? "von Hand" : f.takt.trim() || "?",
     richtig: t === "auswahl" ? f.richtig : f.wahr === null ? [] : [f.wahr ? 0 : 1],
     loesungen: f.loesungen.split("\n") };
 }
@@ -91,11 +105,14 @@ function karte(f, nr) {
       }, weg ? "Wirklich löschen?" : "Löschen")),
     fehlerFrage === f && el("p", { class: "fehler", role: "alert" }, f.fehler),
     el("label", { class: "feld", for: id + "text" }, "Frage"), textfeld,
+    f.art === "ton" && tonfeld(f, id),
     bildfeld(f, id),
-    f.art === "bild" && el("fieldset", {}, el("legend", {}, "Wie antwortet die Klasse?"),
+    f.art === "puzzle" && aufdeckfeld(f, id),
+    f.art !== "ton" && f.ton && tonfeld(f, id),
+    mitWeise(f) && el("fieldset", {}, el("legend", {}, "Wie antwortet die Klasse?"),
       radio(id + "weise", "wählt eine Antwort aus", f.weise === "auswahl", () => { f.weise = "auswahl"; merken(); zeichnen(id + "weise0"); }, 0),
       radio(id + "weise", "tippt die Antwort ein", f.weise === "text", () => { f.weise = "text"; merken(); zeichnen(id + "weise1"); }, 1)),
-    { auswahl: antwortfelder, "wahr-falsch": wahrFalsch, schaetzen: schaetzfelder, text: loesungsfeld }[typ(f)](f, id));
+    { auswahl: antwortfelder, "wahr-falsch": wahrFalsch, schaetzen: schaetzfelder, text: loesungsfeld, reihenfolge: schrittfelder, zuordnen: paarfelder }[typ(f)](f, id));
 }
 
 function radio(gruppe, text, an, beiWahl, nr) {
@@ -148,7 +165,7 @@ function loesungsfeld(f, id) {
 
 function bildfeld(f, id) {
   const wahl = el("input", { type: "file", accept: "image/*", id: id + "datei", class: "nur-vorlesen", onchange: () => wahl.files[0] && hochladen(f, id, wahl.files[0]) });
-  return el("div", {}, el("p", { class: "feldname" }, f.art === "bild" ? "Bild" : "Bild (freiwillig)"),
+  return el("div", {}, el("p", { class: "feldname" }, mussBild(f) ? "Bild" : "Bild (freiwillig)"),
     f.bild && el("img", { class: "bild", src: "/api/lehrkraft/bild?name=" + encodeURIComponent(f.bild), alt: "Gewähltes Bild" }),
     el("div", { class: "bildknoepfe" }, wahl,
       el("label", { class: "knopf klein", for: id + "datei" }, f.laedt ? "Lädt …" : f.bild ? "Anderes Bild" : "Bild auswählen"),
@@ -197,6 +214,138 @@ async function verkleinern(datei) {
   } finally { URL.revokeObjectURL(adresse); }
 }
 
+// ---------- Reihenfolge, Zuordnen, Aufdecken ----------
+
+const maxZeilen = 6;
+
+function zeilenfeld(id, wert, name, beiEingabe) {
+  const feld = el("input", { type: "text", id, maxlength: 200, autocomplete: "off", "aria-label": name, oninput: () => { beiEingabe(feld.value); merken(); } });
+  feld.value = wert;
+  return feld;
+}
+
+const mehrZeilen = (liste, leer, id, text) => liste.length < maxZeilen && el("button", {
+  type: "button", class: "klein", onclick: () => { liste.push(leer); merken(); zeichnen(id + (liste.length - 1)); } }, text);
+
+function schrittfelder(f, id) {
+  return el("fieldset", {}, el("legend", {}, "Richtige Reihenfolge"),
+    el("p", { class: "leise" }, "Von oben nach unten richtig eintragen, die Klasse sieht es gemischt. Leere Felder fallen weg."),
+    f.schritte.map((text, i) => el("div", { class: "antwortzeile farbe" + i }, el("span", { class: "marke" }, i + 1),
+      zeilenfeld(id + "schritt" + i, text, "Platz " + (i + 1), (w) => { f.schritte[i] = w; }))),
+    mehrZeilen(f.schritte, "", id + "schritt", "＋ Schritt"));
+}
+
+function paarfelder(f, id) {
+  return el("fieldset", {}, el("legend", {}, "Was gehört zusammen?"),
+    el("p", { class: "leise" }, "Die rechte Seite sieht die Klasse gemischt. Leere Zeilen fallen weg."),
+    f.paare.map((paar, i) => el("div", { class: "antwortzeile" },
+      zeilenfeld(id + "paar" + i, paar[0], "Paar " + (i + 1) + ", links", (w) => { paar[0] = w; }), el("span", { class: "pfeil" }, "→"),
+      zeilenfeld(id + "partner" + i, paar[1], "Paar " + (i + 1) + ", rechts", (w) => { paar[1] = w; }))),
+    mehrZeilen(f.paare, ["", ""], id + "paar", "＋ Paar"));
+}
+
+function aufdeckfeld(f, id) {
+  return el("fieldset", {}, el("legend", {}, "Wie wird das Bild aufgedeckt?"),
+    el("p", { class: "leise" }, "Das Bild besteht aus 16 Teilen, eins ist gleich zu sehen. Anhalten und selbst aufdecken geht während der Frage immer."),
+    radio(id + "hand", "von selbst, ein Teil alle so viele Sekunden:", !f.vonHand, () => { f.vonHand = false; merken(); zeichnen(id + "takt"); }, 0),
+    !f.vonHand && el("div", { class: "kurz" }, eingabe(f, "takt", id + "takt", { inputmode: "numeric", maxlength: 3, "aria-label": "Sekunden je Teil" })),
+    radio(id + "hand", "nur, wenn ich auf den Knopf drücke", f.vonHand, () => { f.vonHand = true; merken(); zeichnen(id + "hand1"); }, 1));
+}
+
+// ---------- Ton ----------
+
+const maxTon = 20 << 20, maxAufnahme = 120; // Bytes, Sekunden
+let aufnahme = null; // { frage, recorder }
+
+function tonfeld(f, id) {
+  const wahl = el("input", { type: "file", accept: "audio/*,.mp3,.m4a,.aac,.wav,.ogg", id: id + "tondatei", class: "nur-vorlesen", onchange: () => wahl.files[0] && tonHochladen(f, id, wahl.files[0]) });
+  const nimmtAuf = aufnahme && aufnahme.frage === f;
+  // Das Mikrofon gibt der Browser nur über https oder am Rechner selbst (localhost) frei
+  const kannAufnehmen = navigator.mediaDevices && window.MediaRecorder;
+  return el("div", {}, el("p", { class: "feldname" }, "Ton"),
+    f.ton && el("div", {}, tonKnopf("/api/lehrkraft/ton?name=" + encodeURIComponent(f.ton))),
+    el("div", { class: "bildknoepfe" }, wahl,
+      el("label", { class: "knopf klein", for: id + "tondatei" }, f.tonLaedt ? "Lädt …" : f.ton ? "Andere Datei" : "Tondatei auswählen"),
+      kannAufnehmen && (nimmtAuf || !aufnahme) && el("button", { type: "button", id: id + "aufnahme", class: "klein" + (nimmtAuf ? " nimmt-auf" : ""), onclick: () => (nimmtAuf ? aufnahme.recorder.stop() : aufnehmen(f, id)) },
+        nimmtAuf ? "■ Aufnahme beenden" : "● Aufnehmen"),
+      f.ton && el("button", { type: "button", class: "klein", onclick: () => { f.ton = ""; merken(); zeichnen(id + "tondatei"); } }, "Ton entfernen")),
+    !kannAufnehmen && el("p", { class: "leise" }, "Selbst aufnehmen geht nur an dem Rechner, auf dem das Quiz läuft. Hier geht eine fertige Datei, zum Beispiel aus den Sprachmemos."),
+    el("fieldset", {}, el("legend", {}, "Wo ist der Ton zu hören?"),
+      radio(id + "wo", "nur vorne: Beamer und Seite der Lehrkraft", !f.tonGeraete, () => { f.tonGeraete = false; merken(); }, 0),
+      radio(id + "wo", "auch auf den Schülergeräten, am besten mit Kopfhörern", f.tonGeraete, () => { f.tonGeraete = true; merken(); }, 1)));
+}
+
+async function aufnehmen(f, id) {
+  let strom;
+  try {
+    strom = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) { return melden("Das Mikrofon ist nicht freigegeben oder nicht angeschlossen.", true); }
+  if (aufnahme) return strom.getTracks().forEach((t) => t.stop()); // doppelt geklickt
+  const stuecke = [], recorder = new MediaRecorder(strom);
+  const ende = setTimeout(() => recorder.stop(), maxAufnahme * 1000);
+  recorder.ondataavailable = (e) => stuecke.push(e.data);
+  recorder.onstop = async () => {
+    clearTimeout(ende);
+    strom.getTracks().forEach((t) => t.stop());
+    aufnahme = null; laeuft--;
+    await tonHochladen(f, id, new Blob(stuecke, { type: recorder.mimeType }), true);
+  };
+  aufnahme = { frage: f, recorder };
+  laeuft++; speicherknopf.disabled = true;
+  recorder.start();
+  melden("Aufnahme läuft, höchstens " + maxAufnahme / 60 + " Minuten.");
+  zeichnen(id + "aufnahme");
+}
+
+async function tonHochladen(f, id, datei, umwandeln) {
+  laeuft++; f.tonLaedt = true; speicherknopf.disabled = true;
+  zeichnen(id + "tondatei");
+  const schicken = async (inhalt) => {
+    const antwort = await fetch("/api/lehrkraft/ton", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: inhalt })
+      .catch(() => { throw new Error("Keine Verbindung zum Quiz-Programm."); });
+    if (antwort.status === 401) throw neuAnmelden();
+    return { status: antwort.status, inhalt: await antwort.json().catch(() => ({})) };
+  };
+  try {
+    let a = umwandeln || datei.size > maxTon ? null : await schicken(datei);
+    if (!a || a.status === 422) a = await schicken(await zuWav(datei)); // was Safari nicht kann, z. B. OGG
+    if (a.status !== 200) throw new Error(a.inhalt.fehler || "Der Ton ließ sich nicht hochladen.");
+    f.ton = a.inhalt.ton;
+    if (fehlerFrage === f) fehlerFrage = null;
+    merken();
+  } catch (e) { melden(e.knoten || e.message, true); }
+  f.tonLaedt = false; laeuft--; speicherknopf.disabled = laeuft > 0;
+  zeichnen(id + "tondatei");
+}
+
+// Wandelt in WAV (mono, 22 kHz) um. Das spielt jedes Gerät ab.
+async function zuWav(datei) {
+  const rate = 22050;
+  let ton;
+  const kontext = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    ton = await kontext.decodeAudioData(await datei.arrayBuffer());
+  } catch (e) {
+    throw new Error("Diesen Ton kann der Browser nicht öffnen. Speichere ihn am besten als MP3.");
+  } finally { kontext.close(); }
+  const laenge = Math.ceil(ton.duration * rate);
+  if (laenge * 2 > maxTon - 44) throw new Error("Der Ton ist zu lang. Bitte vorher kürzen.");
+  const rechner = new OfflineAudioContext(1, Math.max(1, laenge), rate);
+  const quelle = rechner.createBufferSource();
+  quelle.buffer = ton;
+  quelle.connect(rechner.destination);
+  quelle.start();
+  const werte = (await rechner.startRendering()).getChannelData(0);
+  const roh = new DataView(new ArrayBuffer(44 + werte.length * 2));
+  const wort = (stelle, text) => [...text].forEach((z, i) => roh.setUint8(stelle + i, z.charCodeAt(0)));
+  wort(0, "RIFF"); roh.setUint32(4, 36 + werte.length * 2, true); wort(8, "WAVEfmt ");
+  roh.setUint32(16, 16, true); roh.setUint16(20, 1, true); roh.setUint16(22, 1, true);
+  roh.setUint32(24, rate, true); roh.setUint32(28, rate * 2, true); roh.setUint16(32, 2, true); roh.setUint16(34, 16, true);
+  wort(36, "data"); roh.setUint32(40, werte.length * 2, true);
+  werte.forEach((w, i) => roh.setInt16(44 + i * 2, Math.max(-1, Math.min(1, w)) * 32767, true));
+  return new Blob([roh]);
+}
+
 // ---------- Laden, Speichern, Löschen ----------
 
 function neuAnmelden() {
@@ -206,8 +355,8 @@ function neuAnmelden() {
 }
 
 async function speichern() {
-  const falsch = quiz.fragen.find((f) => f.art === "bild" && !f.bild);
-  if (falsch) return frageFehler(falsch, "Hier fehlt das Bild");
+  const falsch = quiz.fragen.find((f) => mussBild(f) && !f.bild || f.art === "ton" && !f.ton);
+  if (falsch) return frageFehler(falsch, falsch.art === "ton" ? "Hier fehlt der Ton" : "Hier fehlt das Bild");
   speicherknopf.disabled = true;
   geaendert = false; // Was ab jetzt getippt wird, zählt wieder als Änderung
   const abgeschickt = quiz.fragen.slice();

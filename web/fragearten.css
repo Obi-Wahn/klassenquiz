@@ -1,0 +1,34 @@
+/* Reihenfolge */
+.gesetzt .weg { flex: none; opacity: .85; }
+.folge .antwort { min-height: 3rem; }
+.folge .eigen { display: block; font-size: .9rem; font-weight: 400; color: var(--schlecht); }
+.pfeil { color: var(--leise); font-weight: 700; }
+
+/* Zuordnen */
+.paare { display: grid; gap: .5rem; margin: 1rem 0; }
+.paar { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: .8rem; width: 100%; min-height: 3.6rem; text-align: left; padding: .4rem .4rem .4rem .9rem; }
+.paar.aktiv { border-color: var(--tinte); box-shadow: 0 0 0 3px #ffd166; }
+.partner, .luecke { min-height: 2.6rem; border-radius: .5rem; padding: .4rem .8rem; display: grid; align-items: center; overflow-wrap: anywhere; min-width: 0; }
+.partner { background: var(--farbe); color: #fff; }
+.luecke { border: 2px dashed var(--rand); color: var(--leise); justify-items: center; }
+.auswahl { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.2rem; }
+.auswahl .partner { min-height: 3.2rem; border-color: transparent; }
+.paare-offen { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+.paare-offen .links { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .7rem; }
+.paare-offen .links li { display: flex; align-items: center; min-height: 3.6rem; padding: .6rem .9rem; background: var(--karte); border: 3px solid var(--rand); border-radius: .7rem; font-weight: 600; font-size: 1.15rem; overflow-wrap: anywhere; }
+
+/* Ton */
+.ton { position: relative; overflow: hidden; min-width: 15rem; min-height: 3.2rem; margin: .8rem 0; border-color: var(--haupt); }
+.ton .balken { background: var(--haupt); }
+.nimmt-auf { background: var(--schlecht); border-color: var(--schlecht); color: #fff; }
+
+/* Bild aufdecken */
+.aufdecken { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: 1rem; }
+.editor .kurz { max-width: 8rem; margin: 0 0 .4rem 2.1rem; }
+
+.beamer .ton { font-size: 1em; }
+@media (min-width: 60rem) {
+  .beamer .paare-offen .antworten, .beamer .antworten.folge { grid-template-columns: 1fr; }
+}
+.beamer .folge .antwort, .beamer .paare-offen .antwort, .beamer .paare-offen .links li { min-height: 2.4em; font-size: 1.1em; padding-block: .25em; }
+.beamer .antworten.folge, .beamer .paare-offen .antworten, .beamer .paare-offen .links { gap: .4em; }

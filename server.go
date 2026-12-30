@@ -45,6 +45,9 @@ type Server struct {
 	hoerer      map[chan struct{}]bool // offene Live-Verbindungen
 	sitzungen   map[string]string      // Token der Lehrkraft -> Kennung der PIN
 	fehlversuch map[string]*versuche   // je IP-Adresse
+
+	aufdeckWecker   *time.Timer // Bild aufdecken: nächstes Teil
+	verdeckteBilder verdeckteBilder
 }
 
 func neuerServer(quizOrdner string, pin *pinSpeicher, port int, adresse string) *Server {
@@ -62,6 +65,7 @@ func (s *Server) routen() http.Handler {
 		"/schueler": "schueler.html", "/lehrkraft": "lehrkraft.html", "/lehrkraft/editor": "editor.html", "/beamer": "beamer.html",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
 		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/symbol.svg": "symbol.svg",
+		"/web/fragearten.js": "fragearten.js", "/web/fragearten.css": "fragearten.css",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
@@ -74,6 +78,7 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/schueler/beitreten", s.beitreten)
 	mux.HandleFunc("POST /api/schueler/antwort", s.antwort)
 	mux.HandleFunc("GET /api/bild/{name}", s.bildDerFrage)
+	mux.HandleFunc("GET /api/ton/{name}", s.tonDerFrage)
 	mux.HandleFunc("GET /api/beamer/live", s.beamerLive)
 	mux.HandleFunc("GET /api/lehrkraft/live", s.lehrkraftLive)
 	mux.HandleFunc("POST /api/lehrkraft/anmelden", s.anmelden)
@@ -88,6 +93,9 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/loeschen", s.nurLehrkraft(s.quizLoeschen))
 	mux.HandleFunc("GET /api/lehrkraft/bild", s.nurLehrkraft(s.bildVorschau))
 	mux.HandleFunc("POST /api/lehrkraft/bild", s.nurLehrkraft(s.bildHochladen))
+	mux.HandleFunc("GET /api/lehrkraft/ton", s.nurLehrkraft(s.tonVorschau))
+	mux.HandleFunc("POST /api/lehrkraft/ton", s.nurLehrkraft(s.tonHochladen))
+	mux.HandleFunc("POST /api/lehrkraft/aufdecken", s.nurLehrkraft(s.aufdeckenSteuern))
 
 	// Fremde Websites dürfen im Browser der Lehrkraft nichts auslösen
 	geschuetzt := http.NewCrossOriginProtection().Handler(mux)
@@ -102,6 +110,8 @@ func (s *Server) routen() http.Handler {
 			grenze = maxQuizGroesse
 		case "/api/lehrkraft/bild":
 			grenze = maxBildGroesse
+		case "/api/lehrkraft/ton":
+			grenze = maxTonGroesse
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, grenze)
 		geschuetzt.ServeHTTP(w, r)
@@ -523,6 +533,7 @@ func (s *Server) weiter(w http.ResponseWriter, r *http.Request) {
 	// Mit dem Stand überspringt ein Doppelklick keine Frage
 	if s.spiel != nil && ein.Stand == s.spiel.stand() {
 		s.spiel.weiter()
+		s.aufdeckenPlanen()
 		s.melden()
 	}
 	antworten(w, http.StatusOK, map[string]bool{"ok": true})
@@ -530,6 +541,7 @@ func (s *Server) weiter(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) beenden(w http.ResponseWriter, r *http.Request) {
 	s.spiel = nil // Namen und Antworten sind damit gelöscht
+	s.aufdeckenPlanen()
 	s.melden()
 	antworten(w, http.StatusOK, map[string]bool{"ok": true})
 }

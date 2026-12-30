@@ -70,10 +70,18 @@ function verbinden(pfad, beiAnsicht) {
 }
 
 // Das Bild zur Frage. Dasselbe Element bleibt beim Neuzeichnen erhalten, sonst flackert es.
-let letztesBild = null;
+let letztesBild = null, gewuenscht = "";
 function bildZurFrage(f) {
   if (!f.bild) return null;
-  if (!letztesBild || letztesBild.getAttribute("src") !== f.bild) {
+  if (letztesBild && gewuenscht === f.bild) return letztesBild;
+  const stamm = f.bild.split("?")[0];
+  const aufgedeckt = letztesBild && gewuenscht.split("?")[0] === stamm;
+  gewuenscht = f.bild;
+  if (aufgedeckt) { // mehr vom selben Bild: erst laden, dann tauschen, sonst flackert es
+    const ziel = letztesBild, vorab = new Image(), neu = f.bild;
+    vorab.onload = () => { if (gewuenscht === neu) ziel.src = neu; };
+    vorab.src = neu;
+  } else {
     letztesBild = el("img", { class: "bild", src: f.bild, alt: "Bild zur Frage" });
   }
   return letztesBild;
@@ -89,21 +97,24 @@ function loesung(f) {
 
 // Was Beamer und Lehrkraft unter der Frage zeigen
 function antwortbereich(f, anzahl) {
+  if (zumOrdnen(f)) return ordnungsbereich(f, anzahl);
   if (!zumTippen(f)) return verteilung(f, anzahl);
-  if (f.richtig || f.loesung) return loesung(f);
+  if (geloest(f)) return loesung(f);
   return el("p", { class: "aufgabe" }, aufgabe(f));
 }
 
 function aufgabe(f) {
+  if (f.typ === "reihenfolge") return "Tippe die Antworten der Reihe nach an.";
+  if (f.typ === "zuordnen") return "Finde zu jedem Begriff den passenden Partner.";
   if (f.typ === "text") return "Tippe deine Antwort ein.";
   return "Schätze" + (f.einheit ? " in " + f.einheit : "") + "." +
     (f.amNaechsten ? " Je näher, desto mehr Punkte." : "");
 }
 
 function ergebnissatz(f, geantwortet, anzahl) {
-  if (!f.richtig && !f.loesung) return geantwortet + " von " + anzahl + " haben geantwortet";
+  if (!geloest(f)) return geantwortet + " von " + anzahl + " haben geantwortet";
   if (f.amNaechsten) return mehrzahl(geantwortet, "Schätzung", "Schätzungen") + " abgegeben";
-  return f.allesRichtig + " von " + geantwortet + " haben es richtig";
+  return f.allesRichtig + " von " + geantwortet + (zumOrdnen(f) ? " haben alles richtig" : " haben es richtig");
 }
 
 // Antworten als Balken mit Lösung (Beamer und Lehrkraft)

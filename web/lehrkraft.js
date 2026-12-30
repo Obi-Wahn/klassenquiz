@@ -74,6 +74,19 @@ function bereit(a) {
     el("p", { class: "pfad" }, a.ordner));
 }
 
+// Bild aufdecken: Es läuft von selbst, die Lehrkraft kann eingreifen.
+function aufdeckknoepfe(a) {
+  const f = a.frage;
+  if (!f.teile) return false;
+  const fertig = f.aufgedeckt >= f.teile;
+  return el("div", { class: "aufdecken" },
+    el("span", { class: "leise" }, fertig ? "Das ganze Bild ist zu sehen." : f.aufgedeckt + " von " + f.teile + " Teilen sichtbar"
+      + (f.takt && !f.angehalten ? ", alle " + mehrzahl(f.takt, "Sekunde", "Sekunden") + " eins mehr" : "")),
+    !fertig && el("button", { class: "klein", onclick: () => tun("aufdecken", { stand: a.stand }) }, "Nächstes Teil zeigen"),
+    !fertig && f.takt > 0 && el("button", { class: "klein", onclick: () => tun("aufdecken", { stand: a.stand, angehalten: !f.angehalten }) },
+      f.angehalten ? "Weiter aufdecken" : "Anhalten"));
+}
+
 function spiel(a) {
   const teilnehmer = a.teilnehmer || [];
   const f = a.frage;
@@ -93,7 +106,7 @@ function spiel(a) {
       el("p", {}, "Code ", el("strong", { class: "code" }, a.code))),
     f && el("section", { class: "karte breit" },
       el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
-      el("h1", { class: "frage" }, f.text), bildZurFrage(f), antwortbereich(f, a.geantwortet),
+      el("h1", { class: "frage" }, f.text), bildZurFrage(f), aufdeckknoepfe(a), tonZurFrage(f), antwortbereich(f, a.geantwortet),
       el("p", {}, ergebnissatz(f, a.geantwortet, a.anzahl))),
     a.phase === "zwischenstand" && el("h1", {}, "Zwischenstand"),
     a.phase === "siegerehrung" && el("h1", {}, "Siegerehrung"),
