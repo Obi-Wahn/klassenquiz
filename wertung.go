@@ -27,7 +27,7 @@ func (s *Spiel) punkte(t *Teilnehmer, nr int) int {
 		return schaetzPunkte(math.Abs(a.zahl-f.Zahl), s.abstaende(nr))
 	}
 	if s.hatRichtig(t, nr) {
-		return punkteRichtig
+		return punkteRichtig + s.tempoBonus(t, nr)
 	}
 	return 0
 }

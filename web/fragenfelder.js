@@ -14,12 +14,12 @@ const fuerSchueler = document.body.classList.contains("schueler");
 // Alle Felder bleiben erhalten, auch wenn die Frageart zwischendurch wechselt.
 function neueFrage(art) {
   return { id: naechsteId++, art, weise: "auswahl", text: "", bild: "", antworten: ["", "", "", ""], richtig: [],
-    wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", fach: "", klasse: "", thema: "", notizen: [] };
+    wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", fach: "", klasse: "", thema: "", zeit: 0, notizen: [] };
 }
 
 function vomServer(e) {
   const f = neueFrage(e.typ);
-  Object.assign(f, { text: e.text, bild: e.bild, zahl: e.zahl, toleranz: e.toleranz, genau: e.toleranz !== "", einheit: e.einheit, fach: e.fach, klasse: e.klasse, thema: e.thema, notizen: e.notizen || [] });
+  Object.assign(f, { text: e.text, bild: e.bild, zahl: e.zahl, toleranz: e.toleranz, genau: e.toleranz !== "", einheit: e.einheit, fach: e.fach, klasse: e.klasse, thema: e.thema, zeit: e.zeit, notizen: e.notizen || [] });
   f.loesungen = (e.loesungen || []).join("\n");
   if (e.typ === "auswahl") { f.antworten = e.antworten.concat(f.antworten).slice(0, Math.max(4, e.antworten.length)); f.richtig = e.richtig; }
   if (e.typ === "wahr-falsch") f.wahr = e.richtig[0] === 0;
@@ -31,7 +31,7 @@ const typ = (f) => (f.art === "bild" ? f.weise : f.art);
 
 function zumServer(f) {
   const t = typ(f);
-  return { typ: t, text: f.text, bild: f.bild, notizen: f.notizen, fach: f.fach, klasse: f.klasse, thema: f.thema, einheit: f.einheit, zahl: f.zahl,
+  return { typ: t, text: f.text, bild: f.bild, notizen: f.notizen, fach: f.fach, klasse: f.klasse, thema: f.thema, zeit: f.zeit, einheit: f.einheit, zahl: f.zahl,
     toleranz: f.genau ? f.toleranz.trim() || "0" : "",
     antworten: t === "auswahl" ? f.antworten : [],
     richtig: t === "auswahl" ? f.richtig : f.wahr === null ? [] : [f.wahr ? 0 : 1],

@@ -77,6 +77,7 @@ func (s *Spiel) falsche(t *Teilnehmer) []int {
 // Richtig ist beim Üben deshalb, was in der Klasse für Punkte gereicht hätte.
 func (s *Spiel) uebungsquiz() *Quiz {
 	q := *s.quiz
+	q.OhneTempo = true
 	q.Fragen = slices.Clone(q.Fragen)
 	for nr := range q.Fragen {
 		f := &q.Fragen[nr]

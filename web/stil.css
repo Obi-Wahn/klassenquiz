@@ -111,6 +111,17 @@ li.richtig { border-color: var(--gut); background: #e9f7ef; }
 .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-offset: 2px; }
 .bildknoepfe { display: flex; flex-wrap: wrap; gap: .6rem; position: relative; }
+/* Zeitlimit und Tempo */
+.mit-uhr { margin-top: .6em; display: flex; justify-content: space-between; align-items: center; gap: 1em; }
+.mit-uhr > :first-child { flex: 1; min-width: 0; }
+.uhr { flex: none; width: 2.6em; height: 2.6em; border-radius: 50%; display: grid; place-items: center; font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  background: radial-gradient(closest-side, var(--karte) 78%, transparent 79%), conic-gradient(var(--uhr, var(--haupt)) var(--rest, 100%), var(--rand) 0); }
+.uhr.knapp { --uhr: var(--schlecht); color: var(--schlecht); }
+.beamer .uhr { font-size: clamp(28px, 3.8vw, 80px); }
+.davon { font-size: 1rem; font-weight: 600; }
+.zeitfeld { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.zeitfeld label { margin: 0; }
+.editor .wahl input[type=checkbox] { width: 1.4rem; height: 1.4rem; flex: none; }
 /* Zwischenstand, Siegerehrung und Tabelle */
 .zentriert { text-align: center; }
 .plus { font-size: 1.1rem; }

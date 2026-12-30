@@ -146,6 +146,7 @@ func TestEditor(t *testing.T) {
 
 	// Spielen
 	lehrer.soll(200, "/api/lehrkraft/start", `{"datei":"quiz-groesse-co.txt"}`)
+	s.spiel.quiz.OhneTempo = true // hier geht es um die Grundpunkte
 	kinder := []*geraet{kind, neu(), neu(), neu()}
 	for i, k := range kinder {
 		k.soll(200, "/api/schueler/beitreten", fmt.Sprintf(`{"code":"%s","name":"K%d"}`, s.spiel.Code, i))

@@ -27,7 +27,8 @@ function zeichnen(fehler) {
     case "warten":
       return zeigen(kopf(a), el("section", { class: "mitte" },
         el("h1", {}, "Du bist dabei!"),
-        el("p", {}, "Gleich geht es los. Schau nach vorne.")));
+        el("p", {}, "Gleich geht es los. Schau nach vorne."),
+        a.tempoMax && el("p", { class: "leise" }, tempoHinweis(a))));
     case "frage": return frage(a, fehler);
     case "aufloesung": return aufloesung(a, fehler);
     case "uebungsende": return uebungsende(a, fehler);
@@ -96,13 +97,13 @@ function tippen(a, fehler) {
   });
   pruefen();
   zeigen(kopf(a),
-    zaehler(a),
+    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f),
     el("form", { class: "tippen", onsubmit: (e) => { e.preventDefault(); if (!knopf.disabled) abschicken(f.nr, [], entwurf); } },
       el("div", { class: "eingabe" }, feld, f.einheit && el("span", {}, f.einheit)), knopf),
     fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
       : el("p", { class: "status", role: "status" }, gesendet
-        ? "Angekommen: " + gesendet + (f.einheit ? " " + f.einheit : "") + ". Du kannst deine Antwort noch ändern."
+        ? "Angekommen: " + gesendet + (f.einheit ? " " + f.einheit : "") + ". Du kannst deine Antwort noch ändern." + letzteZaehlt(a)
         : aufgabe(f)));
 }
 
@@ -124,15 +125,29 @@ function frage(a, fehler) {
     },
   }, el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text)));
   let status = mehrere ? "Hier sind mehrere Antworten richtig." : "Tippe auf deine Antwort.";
-  if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern.";
+  if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern." + letzteZaehlt(a);
   zeigen(kopf(a),
-    zaehler(a),
+    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f),
     el("div", { class: "antworten" + (f.typ === "wahr-falsch" ? " zwei" : "") }, knoepfe),
     mehrere && el("button", { class: "haupt", disabled: !auswahl.length || unveraendert, onclick: () => abschicken(f.nr, auswahl) },
       gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
     fehler ? el("p", { class: "fehler", role: "alert" }, fehler) : el("p", { class: "status", role: "status" }, status));
 }
+
+// Für das Tempo zählt die Zeit bis zur letzten Änderung. Bei „am nächsten dran“ zählt Tempo nicht.
+const letzteZaehlt = (a) => (a.tempoMax && !a.frage.amNaechsten ? " Für das Tempo zählt die letzte Änderung." : "");
+
+// Ist die Zeit um, geht auch das noch ab, was gewählt oder getippt, aber nicht abgeschickt ist.
+zeitUm = () => {
+  if (!ansicht || ansicht.phase !== "frage") return;
+  const f = ansicht.frage;
+  if (zumTippen(f)) {
+    if (entwurf.trim() && entwurf.trim() !== (ansicht.eingabe || "")) abschicken(f.nr, [], entwurf);
+  } else if (f.mehrere && auswahl.length && auswahl.slice().sort().join() !== (ansicht.wahl || []).join()) {
+    abschicken(f.nr, auswahl);
+  }
+};
 
 async function abschicken(nr, wahl, text) {
   try {
@@ -150,7 +165,8 @@ function aufloesung(a, fehler) {
     : a.warRichtig ? "Richtig!" : "Leider falsch";
   zeigen(kopf(a), a.ueben && zaehler(a),
     el("section", { class: "urteil " + (a.warRichtig || a.plus ? "gut" : "schlecht"), role: "status" }, titel,
-      a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte"))),
+      a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte")),
+      a.plusTempo && el("div", { class: "davon" }, "davon " + a.plusTempo + " für dein Tempo")),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f),
     zumTippen(f) ? el("div", {}, loesung(f), a.eingabe && el("p", {}, "Deine Antwort: ", el("strong", {}, a.eingabe + (f.einheit ? " " + f.einheit : ""))))
     : el("ol", { class: "antworten" }, f.antworten.map((text, i) => {

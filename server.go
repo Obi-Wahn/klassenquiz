@@ -70,7 +70,7 @@ func (s *Server) routen() http.Handler {
 		einreichSeite: "einreichen.html", "/lehrkraft/fragen": "fragen.html", "/web/einreichen.js": "einreichen.js",
 		"/web/fragen.js": "fragen.js", "/web/fragenfelder.js": "fragenfelder.js",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
-		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/symbol.svg": "symbol.svg",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/uhr.js": "uhr.js", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
@@ -92,6 +92,7 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/abmelden", s.nurLehrkraft(s.abmelden))
 	mux.HandleFunc("POST /api/lehrkraft/start", s.nurLehrkraft(s.start))
 	mux.HandleFunc("POST /api/lehrkraft/weiter", s.nurLehrkraft(s.weiter))
+	mux.HandleFunc("POST /api/lehrkraft/uhr-stoppen", s.nurLehrkraft(s.uhrStoppen))
 	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
 	mux.HandleFunc("POST /api/lehrkraft/entfernen", s.nurLehrkraft(s.entfernen))
 	mux.HandleFunc("POST /api/lehrkraft/gelten", s.nurLehrkraft(s.gelten))
@@ -282,7 +283,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request, bauen func() ansic
 		neu := string(roh) != letzte
 		if neu {
 			letzte = string(roh)
-			nachricht = "data: " + letzte + "\n\n"
+			nachricht = uhrzeit() + "data: " + letzte + "\n\n"
 		}
 		steuerung.SetWriteDeadline(time.Now().Add(schreibfrist))
 		if neu || erstes {
@@ -296,7 +297,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request, bauen func() ansic
 		case <-wecker:
 		case <-puls.C:
 			steuerung.SetWriteDeadline(time.Now().Add(schreibfrist))
-			if _, err := w.Write([]byte("event: puls\ndata: 1\n\n")); err != nil || steuerung.Flush() != nil {
+			if _, err := w.Write([]byte(uhrzeit() + "event: puls\ndata: 1\n\n")); err != nil || steuerung.Flush() != nil {
 				return
 			}
 		}
@@ -557,6 +558,7 @@ func (s *Server) weiter(w http.ResponseWriter, r *http.Request) {
 	// Mit dem Stand überspringt ein Doppelklick keine Frage
 	if s.spiel != nil && ein.Stand == s.spiel.stand() {
 		s.spiel.weiter()
+		s.weckerStellen()
 		s.melden()
 	}
 	antworten(w, http.StatusOK, map[string]bool{"ok": true})

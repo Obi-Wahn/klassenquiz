@@ -7,7 +7,7 @@ import (
 
 // rundeMit baut ein Spiel mit einer Frage je Punktestufe. richtig nennt je Person die Zahl richtiger Antworten.
 func rundeMit(t *testing.T, fragen int, richtig ...int) *Spiel {
-	q := &Quiz{}
+	q := &Quiz{OhneTempo: true}
 	for range fragen {
 		q.Fragen = append(q.Fragen, Frage{Typ: typWahrFalsch, Antworten: []string{"Wahr", "Falsch"}, Richtig: []int{0}})
 	}

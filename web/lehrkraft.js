@@ -169,7 +169,7 @@ function spiel(a) {
       el("p", {}, "Code ", el("strong", { class: "code" }, a.code))),
     f && el("section", { class: "karte breit" },
       el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
-      el("h1", { class: "frage" }, f.text), bildZurFrage(f), antwortbereich(f, a.geantwortet),
+      el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)), bildZurFrage(f), antwortbereich(f, a.geantwortet),
       el("p", {}, ergebnissatz(f, a.geantwortet, a.anzahl))),
     a.phase === "zwischenstand" && el("h1", {}, "Zwischenstand"),
     a.phase === "siegerehrung" && el("h1", {}, "Siegerehrung"),
@@ -177,6 +177,7 @@ function spiel(a) {
     podest(a.podest),
     el("div", { class: "aktionen" },
       naechster && el("button", { class: "haupt", onclick: () => tun("weiter", { stand: a.stand }) }, naechster),
+      f && f.ende && el("button", { onclick: () => tun("uhr-stoppen", { stand: a.stand }) }, "Uhr stoppen"),
       el("button", {
         class: a.phase === "ende" ? "haupt" : "", onclick: () => {
           if ((a.phase === "ende" && !a.uebende) || sicher === "beenden") return tun("beenden");

@@ -30,6 +30,7 @@ type frageEingabe struct {
 	Toleranz  string   `json:"toleranz"` // leer: Die nächste Schätzung zählt
 	Einheit   string   `json:"einheit"`
 	Loesungen []string `json:"loesungen"`
+	Zeit      int      `json:"zeit"` // Sekunden, 0: wie beim Quiz, -1: ohne
 	Notizen   []string `json:"notizen"`
 	Zuordnung          // nur im Fragenpool
 }
@@ -41,7 +42,10 @@ type quizEingabe struct {
 	Fach    string         `json:"fach"`
 	Klasse  string         `json:"klasse"`
 	Notizen []string       `json:"notizen"`
+	Zeit    int            `json:"zeit"` // Sekunden, 0: ohne
 	Fragen  []frageEingabe `json:"fragen"`
+	// Schnelle richtige Antworten bringen keine zusätzlichen Punkte
+	OhneTempo bool `json:"ohneTempo"`
 }
 
 func einzeilig(text string) string { return strings.Join(strings.Fields(text), " ") }
@@ -55,9 +59,12 @@ func notizenSaeubern(notizen []string) []string {
 }
 
 func (e *frageEingabe) frage() (*Frage, error) {
-	f := &Frage{Typ: e.Typ, Text: einzeilig(e.Text), Bild: e.Bild, Zuordnung: e.Zuordnung.sauber(), Notizen: notizenSaeubern(e.Notizen)}
+	f := &Frage{Typ: e.Typ, Text: einzeilig(e.Text), Bild: e.Bild, Zeit: e.Zeit, Zuordnung: e.Zuordnung.sauber(), Notizen: notizenSaeubern(e.Notizen)}
 	if f.Text == "" {
 		return nil, errors.New("Hier fehlt der Text der Frage")
+	}
+	if e.Zeit != 0 && e.Zeit != ohneZeitlimit && !zeitGueltig(e.Zeit) {
+		return nil, errZeit
 	}
 	switch e.Typ {
 	case typAuswahl:
@@ -118,7 +125,7 @@ func (e *frageEingabe) frage() (*Frage, error) {
 }
 
 func eingabeAus(f Frage) frageEingabe {
-	e := frageEingabe{Typ: f.Typ, Text: f.Text, Bild: f.Bild, Antworten: f.Antworten, Richtig: f.Richtig,
+	e := frageEingabe{Typ: f.Typ, Text: f.Text, Bild: f.Bild, Zeit: f.Zeit, Antworten: f.Antworten, Richtig: f.Richtig,
 		Einheit: f.Einheit, Loesungen: f.Loesungen, Notizen: f.Notizen, Zuordnung: f.Zuordnung}
 	if f.Typ == typSchaetzen {
 		e.Zahl = zahlText(f.Zahl)
@@ -164,7 +171,7 @@ func (s *Server) quizLaden(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusConflict, "In der Datei "+datei+" steckt ein Fehler. Bitte dort beheben: "+err.Error())
 		return
 	}
-	e := quizEingabe{Datei: datei, Stand: pruefsumme(roh), Titel: q.Titel, Fach: q.Fach, Klasse: q.Klasse, Notizen: q.Notizen}
+	e := quizEingabe{Datei: datei, Stand: pruefsumme(roh), Titel: q.Titel, Fach: q.Fach, Klasse: q.Klasse, Notizen: q.Notizen, Zeit: q.Zeit, OhneTempo: q.OhneTempo}
 	if e.Titel == "" {
 		e.Titel = strings.TrimSuffix(datei, filepath.Ext(datei))
 	}
@@ -179,13 +186,17 @@ func (s *Server) quizSpeichern(w http.ResponseWriter, r *http.Request) {
 	if !lesen(w, r, &ein) {
 		return
 	}
-	q := &Quiz{Titel: einzeilig(ein.Titel), Fach: einzeilig(ein.Fach), Klasse: klasseSaeubern(ein.Klasse), Notizen: notizenSaeubern(ein.Notizen)}
+	q := &Quiz{Titel: einzeilig(ein.Titel), Fach: einzeilig(ein.Fach), Klasse: klasseSaeubern(ein.Klasse), Notizen: notizenSaeubern(ein.Notizen), Zeit: ein.Zeit, OhneTempo: ein.OhneTempo}
 	if q.Titel == "" {
 		ablehnen(w, http.StatusUnprocessableEntity, "Bitte gib dem Quiz einen Titel.")
 		return
 	}
 	if len(ein.Fragen) == 0 {
 		ablehnen(w, http.StatusUnprocessableEntity, "Das Quiz braucht mindestens eine Frage.")
+		return
+	}
+	if q.Zeit != 0 && !zeitGueltig(q.Zeit) {
+		ablehnen(w, http.StatusUnprocessableEntity, errZeit.Error()+".")
 		return
 	}
 	for i := range ein.Fragen {

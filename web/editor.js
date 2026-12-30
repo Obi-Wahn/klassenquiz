@@ -2,7 +2,7 @@
 // Der Editor hat eine eigene Seite: Die Live-Ansicht würde beim Neuzeichnen Eingaben überschreiben.
 
 const adresse = new URLSearchParams(location.search);
-let quiz = { datei: adresse.get("datei") || "", stand: "", titel: "", fach: adresse.get("fach") || "", klasse: adresse.get("klasse") || "", notizen: [], fragen: [] };
+let quiz = { datei: adresse.get("datei") || "", stand: "", titel: "", fach: adresse.get("fach") || "", klasse: adresse.get("klasse") || "", zeit: 0, ohneTempo: false, notizen: [], fragen: [] };
 let geaendert = false;
 let sicher = "";    // Knopf, der auf die Bestätigung wartet
 
@@ -55,7 +55,28 @@ function karte(f, nr) {
         },
       }, weg ? "Wirklich löschen?" : "Löschen")),
     fehlerFrage === f && el("p", { class: "fehler", role: "alert" }, f.fehler),
-    fragenfelder(f, id));
+    fragenfelder(f, id),
+    el("div", { class: "zeitfeld" }, el("label", { for: id + "zeit" }, "Zeitlimit"),
+      zeitwahl(id + "zeit", f.zeit, [[0, quiz.zeit ? "wie im ganzen Quiz (" + quiz.zeit + " Sekunden)" : "wie im ganzen Quiz (ohne)"], [-1, "ohne"]], (n) => { f.zeit = n; merken(); })));
+}
+
+// Auswahl für ein Zeitlimit. Von Hand eingetragene Zeiten bleiben wählbar.
+function zeitwahl(id, wert, besondere, beiWahl) {
+  const zeiten = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300];
+  if (wert > 0 && !zeiten.includes(wert)) zeiten.push(wert);
+  const feld = el("select", { id, onchange: () => beiWahl(Number(feld.value)) },
+    besondere.concat(zeiten.sort((a, b) => a - b).map((n) => [n, n + " Sekunden"]))
+      .map(([n, text]) => el("option", { value: n, selected: n === wert }, text)));
+  return feld;
+}
+
+function spielregeln() {
+  const tempo = el("input", { type: "checkbox", checked: !quiz.ohneTempo, onchange: () => { quiz.ohneTempo = !tempo.checked; merken(); } });
+  return el("section", { class: "karte" },
+    el("div", { class: "zeitfeld" }, el("label", { for: "zeit" }, "Zeitlimit für alle Fragen"),
+      zeitwahl("zeit", quiz.zeit, [[0, "ohne"]], (n) => { quiz.zeit = n; merken(); zeichnen("zeit"); })),
+    el("p", { class: "leise" }, "Ist die Zeit um, löst das Quiz von selbst auf. Bei jeder Frage lässt sich etwas anderes einstellen."),
+    el("label", { class: "wahl" }, tempo, "Schnelle richtige Antworten bekommen bis zu 5 Punkte extra"));
 }
 
 // ---------- Aus dem Fragenpool ----------
@@ -96,7 +117,7 @@ async function speichern() {
   try {
     const antwort = await fetch("/api/lehrkraft/speichern", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ datei: quiz.datei, stand: quiz.stand, titel: quiz.titel, fach: quiz.fach, klasse: quiz.klasse, notizen: quiz.notizen, fragen: abgeschickt.map(zumServer) }),
+      body: JSON.stringify({ datei: quiz.datei, stand: quiz.stand, titel: quiz.titel, fach: quiz.fach, klasse: quiz.klasse, zeit: quiz.zeit, ohneTempo: quiz.ohneTempo, notizen: quiz.notizen, fragen: abgeschickt.map(zumServer) }),
     }).catch(() => { throw new Error("Keine Verbindung zum Quiz-Programm. Es ist noch nichts gespeichert."); });
     const inhalt = await antwort.json().catch(() => ({}));
     if (antwort.status === 401) throw neuAnmelden();
@@ -153,6 +174,7 @@ function aufbauen() {
       el("div", {}, el("label", { for: "fach", class: "feld" }, "Fach (freiwillig)"), eingabe(quiz, "fach", "fach", { list: "faecher", maxlength: 40 })),
       el("div", {}, el("label", { for: "klasse", class: "feld" }, "Klasse (freiwillig)"), eingabe(quiz, "klasse", "klasse", { list: "klassen", maxlength: 60, placeholder: "z. B. 7 oder 7a, 7b" }))),
     vorschlaege("faecher"), vorschlaege("klassen"),
+    spielregeln(),
     liste,
     el("h2", {}, "Frage hinzufügen"),
     el("div", { class: "aktionen" }, Object.entries(arten).map(([art, name]) => el("button", {
