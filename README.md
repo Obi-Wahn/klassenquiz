@@ -74,4 +74,4 @@ Die Optionen passen zur [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp
 
 Go ab 1.25. `go test ./...` prüft alles, `go run . -daten daten` startet, `./bauen.sh` baut die Programme und Pakete für alle Systeme nach `dist/` (braucht `zip`).
 
-**Neue Version veröffentlichen:** auf GitHub unter [Actions → Pakete](https://github.com/Obi-Wahn/klassenquiz/actions/workflows/pakete.yml) auf **Run workflow** klicken und die Version eintragen, z. B. `v0.1.0`. GitHub testet, baut die Pakete und legt das Release an.
+**Neue Version veröffentlichen:** auf GitHub ein [neues Release](https://github.com/Obi-Wahn/klassenquiz/releases/new) mit einer Versionsnummer wie `v0.2.0` anlegen und veröffentlichen. GitHub testet, baut die Pakete und hängt sie nach ein paar Minuten an das Release. Schlägt etwas fehl, lassen sie sich unter [Actions → Pakete](https://github.com/Obi-Wahn/klassenquiz/actions/workflows/pakete.yml) mit **Run workflow** nachreichen.

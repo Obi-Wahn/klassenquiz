@@ -1,42 +1,39 @@
 name: Pakete
 
-# Bei jeder Änderung: testen und Pakete bauen (liegen beim Lauf unter „Artifacts“).
-# Von Hand gestartet („Run workflow“): zusätzlich als Release veröffentlichen.
+# Release veröffentlicht: testen, Pakete bauen und an das Release hängen.
+# Änderung auf einem Branch: nur testen und bauen (Pakete liegen beim Lauf unter „Artifacts“).
+# Von Hand („Run workflow“): Pakete für ein vorhandenes Release nachreichen.
 on:
+  release:
+    types: [published]
   push:
-    branches: [main]
-  pull_request:
+    branches: ["**"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Neue Version, z. B. v0.1.0"
+        description: "Vorhandenes Release, z. B. v0.1.0"
         required: true
 
 permissions:
   contents: read
 
+env:
+  VERSION: ${{ github.event.release.tag_name || inputs.version }}
+
 jobs:
   bauen:
     runs-on: ubuntu-latest
     steps:
-      - name: Version prüfen
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          if ! echo "$VERSION" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'; then
-            echo "::error::Die Version muss so aussehen: v0.1.0"
-            exit 1
-          fi
       - uses: actions/checkout@v7
+        with:
+          # Bei einem Release genau dessen Stand, sonst der Stand der Änderung
+          ref: ${{ env.VERSION && format('refs/tags/{0}', env.VERSION) || github.ref }}
       - uses: actions/setup-go@v7
         with:
           go-version: stable
       - run: go vet ./...
       - run: go test -race ./...
       - name: Pakete bauen
-        env:
-          VERSION: ${{ inputs.version }}
         run: ./bauen.sh "$VERSION"
       - uses: actions/upload-artifact@v7
         with:
@@ -44,8 +41,8 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
-  veroeffentlichen:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+  anhaengen:
+    if: github.event_name != 'push'
     needs: bauen
     runs-on: ubuntu-latest
     permissions:
@@ -55,8 +52,7 @@ jobs:
         with:
           name: pakete
           path: dist
-      - name: Release anlegen
+      - name: Pakete an das Release hängen
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-        run: gh release create "$VERSION" dist/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Klassenquiz $VERSION" --generate-notes
+        run: gh release upload "$VERSION" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
