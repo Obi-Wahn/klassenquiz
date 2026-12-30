@@ -7,6 +7,7 @@
 - **Fünf Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen
 - **Frageneditor** im Browser, dazu zwei Beispiel-Quizze zum Ausprobieren
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
+- **Auswertung** für die Lehrkraft: Welche Fragen fielen schwer? Auf Wunsch als Datei ohne Namen
 - **Datensparsam:** Spitznamen genügen, Namen und Antworten werden nicht gespeichert
 - Läuft unter **Windows, macOS, Linux und auf dem Raspberry Pi**, allein oder mit der [Schulapp-Zentrale](#mit-der-schulapp-zentrale)
 
@@ -64,6 +65,12 @@ Die PIN der Lehrkraft steht auf der Karte unter **Lehrer-PIN**. Dort lässt sie 
 Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen eigenen Platz auf seinem Gerät. Die Tabelle am Ende zeigt alle Namen.
 
 <img src="docs/bilder/zwischenstand.png" width="70%" alt="Zwischenstand auf dem Beamer: die ersten fünf mit Platz, Spitzname und Punkten, darunter der Hinweis „Deinen Platz siehst du auf deinem Gerät.“">
+
+**Auswertung:** Unter der Tabelle sieht die Lehrkraft auf ihrer Seite, welche Fragen schwer waren, die schwerste zuerst, mit dem Anteil richtiger Antworten und dem häufigsten Fehler. Falsche Antworten stehen dort erst, wenn mindestens zwei sie gegeben haben. Bei Schätzfragen, bei denen der nächste Tipp gewinnt, steht statt des Anteils die mittlere Schätzung.
+
+<img src="docs/bilder/auswertung.png" width="70%" alt="Auswertung auf der Seite der Lehrkraft: Fragen mit Balken für den Anteil richtiger Antworten, die schwerste oben">
+
+**Als Datei ohne Namen herunterladen** legt eine Tabelle (`.csv`) für Excel, Numbers oder LibreOffice im Download-Ordner ab. Sie enthält je Frage nur Zahlen für die ganze Klasse und den häufigsten Fehler. Das Programm selbst speichert keine Auswertung.
 
 Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse löschen** oder beim Beenden des Programms sind sie weg.
 
