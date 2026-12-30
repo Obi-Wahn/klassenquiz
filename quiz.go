@@ -44,6 +44,8 @@ type Frage struct {
 
 type Quiz struct {
 	Titel   string
+	Fach    string // freiwillig
+	Klasse  string // freiwillig, mehrere mit Komma
 	Notizen []string
 	Fragen  []Frage
 }
@@ -88,6 +90,8 @@ func bildnameGueltig(name string) bool {
 // quizLesen liest das Textformat:
 //
 //	Titel: Hauptstädte
+//	Fach: Erdkunde
+//	Klasse: 5, 6
 //
 //	Frage: Wie heißt die Hauptstadt von Frankreich?
 //	+ Paris
@@ -148,6 +152,17 @@ func quizLesen(roh []byte) (*Quiz, error) {
 		switch schluessel {
 		case "titel:":
 			q.Titel = wert
+			q.Notizen, notizen = append(q.Notizen, notizen...), nil
+			continue
+		case "fach:", "klasse:":
+			if frage != nil {
+				return nil, fehler("„Fach:“ und „Klasse:“ stehen oben vor der ersten Frage")
+			}
+			if schluessel == "fach:" {
+				q.Fach = einzeilig(wert)
+			} else {
+				q.Klasse = klasseSaeubern(wert)
+			}
 			q.Notizen, notizen = append(q.Notizen, notizen...), nil
 			continue
 		case "frage:":
@@ -243,6 +258,12 @@ func quizSchreiben(q *Quiz) []byte {
 		zeile(n)
 	}
 	zeile("Titel:", q.Titel)
+	if q.Fach != "" {
+		zeile("Fach:", q.Fach)
+	}
+	if q.Klasse != "" {
+		zeile("Klasse:", q.Klasse)
+	}
 	for _, f := range q.Fragen {
 		zeile()
 		for _, n := range f.Notizen {
@@ -283,6 +304,8 @@ func quizSchreiben(q *Quiz) []byte {
 type quizEintrag struct {
 	Datei  string `json:"datei"`
 	Titel  string `json:"titel"`
+	Fach   string `json:"fach"`
+	Klasse string `json:"klasse"`
 	Fragen int    `json:"fragen"`
 	Fehler string `json:"fehler,omitempty"`
 	// Lesbar heißt: Der Editor kann die Datei öffnen, auch wenn z. B. ein Bild fehlt.
@@ -314,6 +337,7 @@ func quizListe(ordner string) ([]quizEintrag, error) {
 				e.quiz.Titel = e.Titel
 			}
 			e.Titel, e.Fragen, e.Lesbar = e.quiz.Titel, len(e.quiz.Fragen), true
+			e.Fach, e.Klasse = e.quiz.Fach, e.quiz.Klasse
 			for i, f := range e.quiz.Fragen {
 				if f.Bild == "" {
 					continue

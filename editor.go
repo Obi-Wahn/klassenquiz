@@ -37,6 +37,8 @@ type quizEingabe struct {
 	Datei   string         `json:"datei"` // leer: neues Quiz
 	Stand   string         `json:"stand"` // Prüfsumme der Datei beim Öffnen
 	Titel   string         `json:"titel"`
+	Fach    string         `json:"fach"`
+	Klasse  string         `json:"klasse"`
 	Notizen []string       `json:"notizen"`
 	Fragen  []frageEingabe `json:"fragen"`
 }
@@ -161,7 +163,7 @@ func (s *Server) quizLaden(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusConflict, "In der Datei "+datei+" steckt ein Fehler. Bitte dort beheben: "+err.Error())
 		return
 	}
-	e := quizEingabe{Datei: datei, Stand: pruefsumme(roh), Titel: q.Titel, Notizen: q.Notizen}
+	e := quizEingabe{Datei: datei, Stand: pruefsumme(roh), Titel: q.Titel, Fach: q.Fach, Klasse: q.Klasse, Notizen: q.Notizen}
 	if e.Titel == "" {
 		e.Titel = strings.TrimSuffix(datei, filepath.Ext(datei))
 	}
@@ -176,7 +178,7 @@ func (s *Server) quizSpeichern(w http.ResponseWriter, r *http.Request) {
 	if !lesen(w, r, &ein) {
 		return
 	}
-	q := &Quiz{Titel: einzeilig(ein.Titel), Notizen: notizenSaeubern(ein.Notizen)}
+	q := &Quiz{Titel: einzeilig(ein.Titel), Fach: einzeilig(ein.Fach), Klasse: klasseSaeubern(ein.Klasse), Notizen: notizenSaeubern(ein.Notizen)}
 	if q.Titel == "" {
 		ablehnen(w, http.StatusUnprocessableEntity, "Bitte gib dem Quiz einen Titel.")
 		return
