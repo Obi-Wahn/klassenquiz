@@ -34,7 +34,7 @@ func TestZahlen(t *testing.T) {
 
 func TestQuizHinUndZurueck(t *testing.T) {
 	zehn := 10.5
-	q := &Quiz{Titel: "Alles: +", Notizen: []string{"# oben"}, Fragen: []Frage{
+	q := &Quiz{Titel: "Alles: +", Fach: "Mathe", Klasse: "7, 8b", Notizen: []string{"# oben"}, Fragen: []Frage{
 		{Typ: typAuswahl, Text: "# Frage: A?", Antworten: []string{"-9", "+ zwei", "Wahr"}, Richtig: []int{0, 2}, Notizen: []string{"# eins", "#zwei"}},
 		{Typ: typWahrFalsch, Text: "B", Antworten: []string{"Wahr", "Falsch"}, Richtig: []int{1}, Bild: "ein bild.png"},
 		{Typ: typSchaetzen, Text: "C", Zahl: -1234567.25, Toleranz: &zehn, Einheit: "°C"},
@@ -52,6 +52,7 @@ func TestNeueArtenFehler(t *testing.T) {
 		"Frage: A\nSchätzen: viel":              "Zeile 2: Bitte eine Zahl",
 		"Frage: A\nSchätzen: 1\nToleranz: -1":   "nicht negativ",
 		"Frage: A\nWahr\nEinheit: m":            "Schätzfrage",
+		"Frage: A\nWahr\nFach: Bio":             "vor der ersten Frage",
 		"Frage: A\n+ x\nLösung: y":              "schon Antworten",
 		"Frage: A\nLösung: y\nBild: ../pin.jpg": "Ordner bilder",
 	} {

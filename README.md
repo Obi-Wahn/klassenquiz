@@ -8,6 +8,7 @@
 - **Frageneditor** im Browser, dazu zwei Beispiel-Quizze zum Ausprobieren
 - **Zeitlimit** je Frage mit Countdown, dazu **Tempo-Punkte** für schnelle richtige Antworten
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
+- **Auswertung** für die Lehrkraft: Welche Fragen fielen schwer? Auf Wunsch als Datei ohne Namen
 - **Datensparsam:** Spitznamen genügen, Namen und Antworten werden nicht gespeichert
 - Läuft unter **Windows, macOS, Linux und auf dem Raspberry Pi**, allein oder mit der [Schulapp-Zentrale](#mit-der-schulapp-zentrale)
 
@@ -70,6 +71,12 @@ Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen ei
 
 <img src="docs/bilder/zwischenstand.png" width="70%" alt="Zwischenstand auf dem Beamer: die ersten fünf mit Platz, Spitzname und Punkten, darunter der Hinweis „Deinen Platz siehst du auf deinem Gerät.“">
 
+**Auswertung:** Unter der Tabelle sieht die Lehrkraft auf ihrer Seite, welche Fragen schwer waren, die schwerste zuerst, mit dem Anteil richtiger Antworten und dem häufigsten Fehler. Falsche Antworten stehen dort erst, wenn mindestens zwei sie gegeben haben. Bei Schätzfragen, bei denen der nächste Tipp gewinnt, steht statt des Anteils die mittlere Schätzung.
+
+<img src="docs/bilder/auswertung.png" width="70%" alt="Auswertung auf der Seite der Lehrkraft: Fragen mit Balken für den Anteil richtiger Antworten, die schwerste oben">
+
+**Als Datei ohne Namen herunterladen** legt eine Tabelle (`.csv`) für Excel, Numbers oder LibreOffice im Download-Ordner ab. Sie enthält je Frage nur Zahlen für die ganze Klasse und den häufigsten Fehler. Das Programm selbst speichert keine Auswertung.
+
 Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse löschen** oder beim Beenden des Programms sind sie weg.
 
 | Seite | Für wen |
@@ -92,12 +99,20 @@ Auf der Seite der Lehrkraft **Neues Quiz erstellen** oder bei einem vorhandenen 
 
 Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Aufnahmeort und Kameradaten fallen dabei weg. Hat sich bei einer eingetippten Antwort jemand nur vertippt, zählt sie bei der Auflösung mit **Gelten lassen** doch, auch für alle mit derselben Schreibweise.
 
+### Ordnen, kopieren, weitergeben
+
+- **Fach und Klasse** lassen sich im Editor eintragen, mehrere Klassen mit Komma (`7a, 7b`). Die Quiz-Auswahl ist dann nach Fächern geordnet und lässt sich nach Fach und Klasse filtern.
+- **Kopieren** legt eine Kopie an und öffnet sie im Editor, zum Beispiel für eine leichtere Fassung.
+- **Weitergeben** lädt ein Quiz samt Bildern als eine Datei (`.klassenquiz`) herunter. Kollegen holen sie mit **Quiz-Datei übernehmen** in ihre Liste. Dort gehen auch einzelne Textdateien.
+
 ### Als Textdatei
 
 Jedes Quiz ist eine Textdatei (`.txt`, UTF-8) im Ordner `daten/quizze` neben dem Programm, Bilder liegen in `daten/quizze/bilder`. So lassen sich Quizze weitergeben oder von Hand schreiben:
 
 ```
 Titel: Frankreich
+Fach: Erdkunde
+Klasse: 6, 7
 Zeit: 30
 
 Frage: Wie heißt die Hauptstadt?
@@ -120,7 +135,7 @@ Lösung: Eiffelturm
 Lösung: Tour Eiffel
 ```
 
-`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. `Zeit:` nennt das Zeitlimit in Sekunden, vor der ersten Frage für das ganze Quiz, sonst für eine Frage (`Zeit: ohne` nimmt sie aus). `Tempo: aus` vor der ersten Frage schaltet die Tempo-Punkte ab. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
+`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. `Fach:` und `Klasse:` stehen vor der ersten Frage und sind freiwillig. `Zeit:` nennt das Zeitlimit in Sekunden, vor der ersten Frage für das ganze Quiz, sonst für eine Frage (`Zeit: ohne` nimmt sie aus). `Tempo: aus` vor der ersten Frage schaltet die Tempo-Punkte ab. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
 
 ## Optionen
 
