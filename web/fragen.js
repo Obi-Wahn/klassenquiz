@@ -154,7 +154,12 @@ function poolZeichnen() {
   const neuesQuiz = el("a", { class: "knopf haupt" });
   const zaehlen = () => {
     neuesQuiz.hidden = !gewaehlt.size;
-    neuesQuiz.href = "/lehrkraft/editor?pool=" + [...gewaehlt].join(",");
+    // Haben alle dasselbe Fach oder dieselbe Klasse, bekommt sie auch das Quiz
+    const gleich = (feld) => {
+      const werte = new Set(stand.pool.filter((p) => gewaehlt.has(p.id)).map((p) => p.frage[feld]));
+      return werte.size === 1 ? [...werte][0] : "";
+    };
+    neuesQuiz.href = "/lehrkraft/editor?" + new URLSearchParams({ pool: [...gewaehlt].join(","), fach: gleich("fach"), klasse: gleich("klasse") });
     neuesQuiz.textContent = "Neues Quiz mit " + mehrzahl(gewaehlt.size, "Frage", "Fragen") + " erstellen";
   };
   zaehlen();

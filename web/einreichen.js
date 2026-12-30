@@ -39,7 +39,7 @@ function formular() {
     thema && el("p", {}, "Für ", el("strong", {}, thema)),
     el("form", { onsubmit: abschicken },
       el("section", { class: "karte" }, felder),
-      el("section", { class: "karte zahlen gleich" },
+      el("section", { class: "karte angaben" },
         el("div", {}, el("label", { class: "feld", for: "code" }, "Code zum Einreichen"), feldCode),
         el("div", {}, el("label", { class: "feld", for: "name" }, "Dein Name (freiwillig)"), feldName),
         el("p", { class: "leise" }, "Den Namen sieht nur deine Lehrkraft. Er wird gelöscht, sobald sie deine Frage geprüft hat.")),

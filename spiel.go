@@ -277,13 +277,14 @@ type ansicht struct {
 	Rangliste   []rang              `json:"rangliste,omitempty"`
 	Podest      []rang              `json:"podest,omitempty"`
 	// nur Lehrkraft
-	NaechsterPlatz int           `json:"naechsterPlatz,omitempty"`
-	Stand          string        `json:"stand,omitempty"`
-	Quizze         []quizEintrag `json:"quizze,omitempty"`
-	Ordner         string        `json:"ordner,omitempty"`
-	Fehler         string        `json:"fehler,omitempty"`
-	Eingereicht    int           `json:"eingereicht,omitempty"` // ungeprüfte Fragen der Klasse
-	Einreichen     bool          `json:"einreichen,omitempty"`  // Einreichen ist offen (auch Schüler)
+	NaechsterPlatz int               `json:"naechsterPlatz,omitempty"`
+	Stand          string            `json:"stand,omitempty"`
+	Quizze         []quizEintrag     `json:"quizze,omitempty"`
+	Ordner         string            `json:"ordner,omitempty"`
+	Fehler         string            `json:"fehler,omitempty"`
+	Eingereicht    int               `json:"eingereicht,omitempty"` // ungeprüfte Fragen der Klasse
+	Einreichen     bool              `json:"einreichen,omitempty"`  // Einreichen ist offen (auch Schüler)
+	Auswertung     []frageAuswertung `json:"auswertung,omitempty"`  // schwerste Frage zuerst
 	// nur Schüler
 	Name       string `json:"name,omitempty"`
 	Wahl       []int  `json:"wahl,omitempty"`
@@ -414,6 +415,9 @@ func (s *Spiel) lehrkraftAnsicht() ansicht {
 	}
 	if s.phase == phaseZwischenstand || s.phase == phaseEnde {
 		a.Rangliste = s.rangliste()
+	}
+	if s.phase == phaseEnde {
+		a.Auswertung = schwerZuerst(s.auswertung())
 	}
 	if s.phase == phaseAufloesung {
 		for i, t := range s.teilnehmer {

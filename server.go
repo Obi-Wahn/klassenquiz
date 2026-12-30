@@ -70,7 +70,7 @@ func (s *Server) routen() http.Handler {
 		einreichSeite: "einreichen.html", "/lehrkraft/fragen": "fragen.html", "/web/einreichen.js": "einreichen.js",
 		"/web/fragen.js": "fragen.js", "/web/fragenfelder.js": "fragenfelder.js",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
-		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/symbol.svg": "symbol.svg",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
@@ -94,9 +94,14 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
 	mux.HandleFunc("POST /api/lehrkraft/entfernen", s.nurLehrkraft(s.entfernen))
 	mux.HandleFunc("POST /api/lehrkraft/gelten", s.nurLehrkraft(s.gelten))
+	mux.HandleFunc("GET /api/lehrkraft/auswertung.csv", s.nurLehrkraft(s.auswertungLaden))
 	mux.HandleFunc("GET /api/lehrkraft/quiz", s.nurLehrkraft(s.quizLaden))
 	mux.HandleFunc("POST /api/lehrkraft/speichern", s.nurLehrkraft(s.quizSpeichern))
 	mux.HandleFunc("POST /api/lehrkraft/loeschen", s.nurLehrkraft(s.quizLoeschen))
+	mux.HandleFunc("POST /api/lehrkraft/kopieren", s.nurLehrkraft(s.quizKopieren))
+	mux.HandleFunc("GET /api/lehrkraft/weitergeben", s.nurLehrkraft(s.quizWeitergeben))
+	mux.HandleFunc("POST /api/lehrkraft/uebernehmen", s.nurLehrkraft(s.quizUebernehmen))
+	mux.HandleFunc("GET /api/lehrkraft/faecher", s.nurLehrkraft(s.faecher))
 	mux.HandleFunc("GET /api/lehrkraft/bild", s.nurLehrkraft(s.bildVorschau))
 	mux.HandleFunc("POST /api/lehrkraft/bild", s.nurLehrkraft(s.bildHochladen))
 	mux.HandleFunc("GET /api/lehrkraft/fragen", s.nurLehrkraft(s.fragenLaden))
@@ -121,6 +126,8 @@ func (s *Server) routen() http.Handler {
 			grenze = maxBildGroesse
 		case "/api/schueler/einreichen", "/api/lehrkraft/aufnehmen", "/api/lehrkraft/pool-aendern":
 			grenze = maxFrageGroesse
+		case "/api/lehrkraft/uebernehmen":
+			grenze = maxAustausch
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, grenze)
 		geschuetzt.ServeHTTP(w, r)
