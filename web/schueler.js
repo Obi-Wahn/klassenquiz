@@ -21,10 +21,16 @@ function zeichnen(fehler) {
         el("p", {}, "Gleich geht es los. Schau nach vorne.")));
     case "frage": return frage(a, fehler);
     case "aufloesung": return aufloesung(a);
+    case "zwischenstand":
+      return zeigen(kopf(a), el("section", { class: "mitte" },
+        el("h1", {}, "Zwischenstand"), meinPlatz(a.ich)));
+    case "siegerehrung":
+      return zeigen(kopf(a), el("section", { class: "mitte" },
+        el("h1", {}, "Siegerehrung"), el("p", {}, "Schau nach vorne!")));
     case "ende":
       return zeigen(kopf(a), el("section", { class: "mitte" },
-        el("h1", {}, "Geschafft!"),
-        el("p", { class: "gross" }, a.punkte + " von " + a.fragen + " richtig")));
+        el("h1", {}, "Geschafft!"), meinPlatz(a.ich),
+        el("p", {}, a.ich.richtig + " von " + a.fragen + " richtig")));
   }
 }
 
@@ -98,7 +104,7 @@ function aufloesung(a) {
   const f = a.frage, meine = a.wahl || [];
   const titel = a.warRichtig ? "Richtig!" : meine.length ? "Leider falsch" : "Keine Antwort abgegeben";
   zeigen(kopf(a),
-    el("section", { class: "urteil " + (a.warRichtig ? "gut" : "schlecht"), role: "status" }, titel),
+    el("section", { class: "urteil " + (a.warRichtig ? "gut" : "schlecht"), role: "status" }, titel, a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte"))),
     el("h1", { class: "frage" }, f.text),
     el("ol", { class: "antworten" }, f.antworten.map((text, i) => {
       const richtig = f.richtig.includes(i);

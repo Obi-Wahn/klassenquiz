@@ -11,10 +11,12 @@ import (
 
 // Phasen eines Spiels
 const (
-	phaseWarten     = "warten"     // Klasse tritt bei
-	phaseFrage      = "frage"      // Antworten sind offen
-	phaseAufloesung = "aufloesung" // Lösung und Verteilung sind zu sehen
-	phaseEnde       = "ende"
+	phaseWarten        = "warten"        // Klasse tritt bei
+	phaseFrage         = "frage"         // Antworten sind offen
+	phaseAufloesung    = "aufloesung"    // Lösung und Verteilung sind zu sehen
+	phaseZwischenstand = "zwischenstand" // Rangliste nach einer Frage
+	phaseSiegerehrung  = "siegerehrung"  // Podest, ein Platz nach dem anderen
+	phaseEnde          = "ende"          // Podest und ganze Tabelle
 )
 
 const (
@@ -39,10 +41,11 @@ type Spiel struct {
 	nr         int // aktuelle Frage, ab 0
 	teilnehmer []*Teilnehmer
 	letzteID   int
+	enthuellt  int // Siegerehrung: bester schon gezeigter Platz
 }
 
 func neuesSpiel(q *Quiz) *Spiel {
-	return &Spiel{Code: zufallsZiffern(4), quiz: q, phase: phaseWarten}
+	return &Spiel{Code: zufallsZiffern(4), quiz: q, phase: phaseWarten, enthuellt: letzterPodest + 1}
 }
 
 func (s *Spiel) frage() *Frage { return &s.quiz.Fragen[s.nr] }
@@ -80,7 +83,7 @@ func (s *Spiel) beitreten(name string) (*Teilnehmer, error) {
 	if utf8.RuneCountInString(name) > maxName {
 		return nil, errors.New("Der Name darf höchstens 20 Zeichen lang sein.")
 	}
-	if s.phase == phaseEnde {
+	if s.phase == phaseSiegerehrung || s.phase == phaseEnde {
 		return nil, errors.New("Dieses Quiz ist schon zu Ende.")
 	}
 	if len(s.teilnehmer) >= maxTeilnehmer {
@@ -118,7 +121,8 @@ func (s *Spiel) antworten(t *Teilnehmer, nr int, wahl []int) error {
 	return nil
 }
 
-// weiter schaltet einen Schritt vor: Frage zeigen, auflösen, nächste Frage, Ende.
+// weiter schaltet einen Schritt vor: Frage zeigen, auflösen, Zwischenstand, nächste Frage.
+// Nach der letzten Frage folgt statt des Zwischenstands die Siegerehrung.
 func (s *Spiel) weiter() {
 	switch s.phase {
 	case phaseWarten:
@@ -127,26 +131,20 @@ func (s *Spiel) weiter() {
 		s.phase = phaseAufloesung
 	case phaseAufloesung:
 		if s.nr+1 < len(s.quiz.Fragen) {
-			s.nr++
-			s.phase = phaseFrage
+			s.phase = phaseZwischenstand
 		} else {
-			s.phase = phaseEnde
+			s.ehren()
 		}
+	case phaseZwischenstand:
+		s.nr++
+		s.phase = phaseFrage
+	case phaseSiegerehrung:
+		s.ehren()
 	}
 }
 
 func (s *Spiel) hatRichtig(t *Teilnehmer, nr int) bool {
 	return slices.Equal(t.antworten[nr], s.quiz.Fragen[nr].Richtig)
-}
-
-func (s *Spiel) anzahlRichtig(t *Teilnehmer) int {
-	n := 0
-	for nr := range s.quiz.Fragen {
-		if s.hatRichtig(t, nr) {
-			n++
-		}
-	}
-	return n
 }
 
 // ---------- Was die einzelnen Seiten sehen ----------
@@ -169,7 +167,6 @@ type ansichtTeilnehmer struct {
 	Name        string `json:"name"`
 	Verbunden   bool   `json:"verbunden"`
 	Geantwortet bool   `json:"geantwortet"`
-	Richtig     *int   `json:"richtig,omitempty"`
 }
 
 type ansicht struct {
@@ -182,16 +179,20 @@ type ansicht struct {
 	Anzahl      int                 `json:"anzahl"`
 	Geantwortet int                 `json:"geantwortet"`
 	Fragen      int                 `json:"fragen,omitempty"`
+	Rangliste   []rang              `json:"rangliste,omitempty"`
+	Podest      []rang              `json:"podest,omitempty"`
 	// nur Lehrkraft
-	Stand  string        `json:"stand,omitempty"`
-	Quizze []quizEintrag `json:"quizze,omitempty"`
-	Ordner string        `json:"ordner,omitempty"`
-	Fehler string        `json:"fehler,omitempty"`
+	NaechsterPlatz int           `json:"naechsterPlatz,omitempty"`
+	Stand          string        `json:"stand,omitempty"`
+	Quizze         []quizEintrag `json:"quizze,omitempty"`
+	Ordner         string        `json:"ordner,omitempty"`
+	Fehler         string        `json:"fehler,omitempty"`
 	// nur Schüler
 	Name       string `json:"name,omitempty"`
 	Wahl       []int  `json:"wahl,omitempty"`
 	WarRichtig *bool  `json:"warRichtig,omitempty"`
-	Punkte     *int   `json:"punkte,omitempty"`
+	Ich        *rang  `json:"ich,omitempty"`
+	Plus       int    `json:"plus,omitempty"` // Punkte für die aktuelle Frage
 }
 
 // frageAnsicht gibt die Lösung erst bei der Auflösung heraus.
@@ -231,29 +232,42 @@ func (s *Spiel) gemeinsam() ansicht {
 		a.Teilnehmer = append(a.Teilnehmer, ansichtTeilnehmer{ID: t.ID, Name: t.Name,
 			Verbunden: t.verbunden > 0, Geantwortet: geantwortet})
 	}
+	switch s.phase {
+	case phaseSiegerehrung:
+		a.Podest = s.podest(s.enthuellt)
+	case phaseEnde:
+		a.Podest = s.podest(1)
+	}
 	return a
 }
 
 func (s *Spiel) beamerAnsicht() ansicht {
 	a := s.gemeinsam()
 	if s.phase != phaseWarten {
-		a.Teilnehmer = nil // Namen stehen nur beim Beitreten am Beamer
+		a.Teilnehmer = nil // Wer schon geantwortet hat, geht nur die Lehrkraft etwas an
+	}
+	switch s.phase {
+	case phaseZwischenstand:
+		liste := s.rangliste()
+		a.Rangliste = liste[:min(len(liste), topZwischenstand)]
+	case phaseEnde:
+		a.Rangliste = s.rangliste()
 	}
 	return a
 }
 
 func (s *Spiel) stand() string {
-	return fmt.Sprintf("%s-%s-%d", s.Code, s.phase, s.nr)
+	return fmt.Sprintf("%s-%s-%d-%d", s.Code, s.phase, s.nr, s.enthuellt)
 }
 
 func (s *Spiel) lehrkraftAnsicht() ansicht {
 	a := s.gemeinsam()
 	a.Stand = s.stand()
-	if s.phase == phaseEnde {
-		for i, t := range s.teilnehmer {
-			n := s.anzahlRichtig(t)
-			a.Teilnehmer[i].Richtig = &n
-		}
+	if s.phase == phaseAufloesung && s.nr+1 == len(s.quiz.Fragen) || s.phase == phaseSiegerehrung {
+		a.NaechsterPlatz = s.naechsterPlatz()
+	}
+	if s.phase == phaseZwischenstand || s.phase == phaseEnde {
+		a.Rangliste = s.rangliste()
 	}
 	return a
 }
@@ -268,9 +282,13 @@ func (s *Spiel) schuelerAnsicht(t *Teilnehmer) ansicht {
 		a.Wahl = t.antworten[s.nr]
 		richtig := s.hatRichtig(t, s.nr)
 		a.WarRichtig = &richtig
-	case phaseEnde:
-		n := s.anzahlRichtig(t)
-		a.Punkte = &n
+		a.Plus = s.punkte(t, s.nr)
+	case phaseZwischenstand, phaseEnde: // während der Siegerehrung bleibt der Platz geheim
+		for _, r := range s.rangliste() {
+			if r.id == t.ID {
+				a.Ich = &r
+			}
+		}
 	}
 	return a
 }

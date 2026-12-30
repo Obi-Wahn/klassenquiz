@@ -59,7 +59,7 @@ func (s *Server) routen() http.Handler {
 	for pfad, datei := range map[string]string{
 		"/schueler": "schueler.html", "/lehrkraft": "lehrkraft.html", "/beamer": "beamer.html",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
-		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/symbol.svg": "symbol.svg",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/rangliste.js": "rangliste.js", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
