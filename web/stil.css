@@ -181,3 +181,17 @@ input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-of
 .auswertung-kopf > strong { white-space: nowrap; }
 .quote { height: .6rem; margin: .5rem 0; border-radius: 4px; background: #dfe6ee; overflow: hidden; }
 .quote span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #1f5fbf; }
+
+/* Quiz als Text */
+.editor .frage-kopf h1 { margin-right: auto; }
+.editor #quiztext { font-family: ui-monospace, Consolas, monospace; font-size: 1rem; line-height: 1.5; }
+.muster { gap: .5rem; margin: .3rem 0 1rem; }
+.pruefung ol { margin: .5rem 0; padding-left: 1.6rem; }
+.pruefung li { margin: .4rem 0; overflow-wrap: anywhere; }
+.pruefung li .leise { display: block; }
+.pruefung p { margin: .3rem 0; }
+summary { font-weight: 600; cursor: pointer; }
+.regeln { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1.2rem; }
+.regeln dt { font-family: ui-monospace, Consolas, monospace; font-size: .95rem; }
+.regeln dd { margin: 0; }
+@media (max-width: 34rem) { .regeln { grid-template-columns: 1fr; gap: 0; } .regeln dd { margin-bottom: .6rem; } }

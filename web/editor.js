@@ -109,15 +109,28 @@ async function poolOeffnen() {
 // ---------- Laden, Speichern, Löschen ----------
 
 async function speichern() {
-  const falsch = quiz.fragen.find(dateiFehlt);
-  if (falsch) return frageFehler(falsch, dateiFehlt(falsch));
   speicherknopf.disabled = true;
   geaendert = false; // Was ab jetzt getippt wird, zählt wieder als Änderung
+  if (textmodus) {
+    try {
+      await textUebernehmen();
+    } catch (e) {
+      geaendert = true;
+      speicherknopf.disabled = laeuft > 0;
+      return melden(["Noch nicht gespeichert. "].concat(e.knoten || e.message), true);
+    }
+  }
+  const falsch = quiz.fragen.find(dateiFehlt);
+  if (falsch) {
+    geaendert = true;
+    speicherknopf.disabled = laeuft > 0;
+    return frageFehler(falsch, dateiFehlt(falsch));
+  }
   const abgeschickt = quiz.fragen.slice();
   try {
     const antwort = await fetch("/api/lehrkraft/speichern", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ datei: quiz.datei, stand: quiz.stand, titel: quiz.titel, fach: quiz.fach, klasse: quiz.klasse, zeit: quiz.zeit, ohneTempo: quiz.ohneTempo, notizen: quiz.notizen, fragen: abgeschickt.map(zumServer) }),
+      body: JSON.stringify(fuerServer(abgeschickt)),
     }).catch(() => { throw new Error("Keine Verbindung zum Quiz-Programm. Es ist noch nichts gespeichert."); });
     const inhalt = await antwort.json().catch(() => ({}));
     if (antwort.status === 401) throw neuAnmelden();
@@ -138,6 +151,7 @@ async function speichern() {
 }
 
 function frageFehler(f, text) {
+  if (textmodus) return melden("Noch nicht gespeichert. Frage " + (quiz.fragen.indexOf(f) + 1) + ": " + text.replace(/[.!]?$/, "."), true);
   fehlerFrage = f;
   f.fehler = text.replace(/[.!]?$/, ".");
   zeichnen();
@@ -168,7 +182,16 @@ function aufbauen() {
   titel.value = quiz.titel;
   zeigen(
     el("header", { class: "kopf" }, el("a", { href: "/lehrkraft", class: "knopf klein" }, "← Zur Quiz-Auswahl"), loeschen),
-    el("h1", {}, quiz.datei ? "Quiz bearbeiten" : "Neues Quiz"),
+    el("div", { class: "frage-kopf" }, el("h1", {}, quiz.datei ? "Quiz bearbeiten" : "Neues Quiz"),
+      el("button", { type: "button", id: "ansicht", onclick: textmodus ? zuDenFeldern : zumText }, textmodus ? "Ansicht mit Feldern" : "Als Text schreiben")),
+    ...(textmodus ? textansicht() : felderansicht()),
+    el("div", { class: "speicherleiste" }, speicherknopf, status));
+  loeschknopf();
+  if (!textmodus) zeichnen();
+}
+
+function felderansicht() {
+  return [
     el("label", { for: "titel", class: "feld" }, "Titel"), titel,
     el("div", { class: "zahlen gleich" },
       el("div", {}, el("label", { for: "fach", class: "feld" }, "Fach (freiwillig)"), eingabe(quiz, "fach", "fach", { list: "faecher", maxlength: 40 })),
@@ -186,9 +209,7 @@ function aufbauen() {
     }, "＋ " + name)),
       el("button", { type: "button", id: "ausPool", onclick: poolOeffnen }, "＋ Aus dem Fragenpool")),
     poolbereich,
-    el("div", { class: "speicherleiste" }, speicherknopf, status));
-  loeschknopf();
-  zeichnen();
+  ];
 }
 
 (async () => {
@@ -212,8 +233,16 @@ function aufbauen() {
       quiz.fragen = pool.filter((p) => ausPool.includes(p.id)).map((p) => vomServer(p.frage));
     } catch (e) { fehler = e.knoten || e.message; }
   }
+  const importiert = adresse.get("import") && sessionStorage.getItem("importtext");
+  sessionStorage.removeItem("importtext");
+  if (importiert) {
+    textOeffnen(importiert);
+    merken();
+    return;
+  }
   aufbauen();
   if (quiz.fragen.length && !quiz.datei) merken();
+  if (adresse.get("ansicht") === "text") return zumText();
   if (fehler) melden(fehler, true);
   if (!quiz.datei) titel.focus();
 })();

@@ -5,7 +5,7 @@
 ![Siegerehrung auf dem Beamer: ein Treppchen mit Platz 1, 2 und 3, darüber die Spitznamen, darin die Punkte](docs/bilder/siegerehrung.png)
 
 - **Neun Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen, Reihenfolge, Zuordnen, Hörfrage und ein Bild, das stückweise aufgedeckt wird
-- **Frageneditor** im Browser, dazu drei Beispiel-Quizze zum Ausprobieren
+- **Frageneditor** im Browser, auf Wunsch ganz [als Text](#als-text-schreiben), dazu drei Beispiel-Quizze zum Ausprobieren
 - **Zeitlimit** je Frage mit Countdown, dazu **Tempo-Punkte** für schnelle richtige Antworten
 - **Fragen der Klasse:** Kinder reichen eigene Fragen ein, die Lehrkraft prüft sie und sammelt sie im **Fragenpool**
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
@@ -114,15 +114,49 @@ Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Auf
 
 <img src="docs/bilder/aufdecken.png" width="70%" alt="Bild aufdecken auf dem Beamer: Einige der 16 Teile sind sichtbar, darin Stücke eines Leuchtturms, die übrigen sind dunkel">
 
-### Ordnen, kopieren, weitergeben
+### Ordnen, kopieren, importieren und exportieren
 
 - **Fach und Klasse** lassen sich im Editor eintragen, mehrere Klassen mit Komma (`7a, 7b`). Die Quiz-Auswahl ist dann nach Fächern geordnet und lässt sich nach Fach und Klasse filtern.
 - **Kopieren** legt eine Kopie an und öffnet sie im Editor, zum Beispiel für eine leichtere Fassung.
-- **Weitergeben** lädt ein Quiz samt Bildern und Tönen als eine Datei (`.klassenquiz`) herunter. Kollegen holen sie mit **Quiz-Datei übernehmen** in ihre Liste. Dort gehen auch einzelne Textdateien.
+- **Exportieren** lädt ein Quiz samt Bildern und Tönen als eine Datei (`.klassenquiz`) herunter, zum Sichern oder für Kollegen.
+- **Quiz importieren** holt solche Dateien und einfache Textdateien in die Liste, auch mehrere auf einmal. Steckt in einer Textdatei ein Fehler, lässt sie sich gleich als Text öffnen und berichtigen.
+
+### Als Text schreiben
+
+**Als Text schreiben** öffnet das ganze Quiz in einem Textfeld, zum Tippen, Einfügen und Kopieren. Darunter steht beim Schreiben, welche Fragen erkannt sind oder in welcher Zeile etwas fehlt. **Ansicht mit Feldern** wechselt jederzeit zurück. So kurz geht es:
+
+```
+Titel: Frankreich
+
+Wie heißt die Hauptstadt?
++ Paris
+- Lyon
+- Marseille
+
+Frankreich grenzt an Spanien.
+Wahr
+
+Wie hoch ist der Eiffelturm?
+Schätzen: 330 m ± 20
+
+Wie heißt der Fluss in Paris?
+Lösung: Seine
+
+Sortiere nach der Zeit.
+1. Karl der Große
+2. Ludwig XIV.
+3. Napoleon
+
+Was gehört zusammen?
+Seine = Paris
+Rhône = Lyon
+```
+
+Eine Leerzeile trennt die Fragen, `Frage:` davor ist freiwillig. Nummerierte Fragen sowie Gedankenstriche und Aufzählungspunkte aus Word gehen auch. Folgt auf eine Reihenfolge eine nummerierte Frage, gehört `Frage:` davor.
 
 ### Als Textdatei
 
-Jedes Quiz ist eine Textdatei (`.txt`, UTF-8) im Ordner `daten/quizze` neben dem Programm, Bilder liegen in `daten/quizze/bilder`, Töne in `daten/quizze/toene`. So lassen sich Quizze weitergeben oder von Hand schreiben:
+Jedes Quiz ist eine Textdatei (`.txt`, UTF-8) im Ordner `daten/quizze` neben dem Programm, Bilder liegen in `daten/quizze/bilder`, Töne in `daten/quizze/toene`. So lassen sie sich auch mit einem anderen Programm schreiben. Das Klassenquiz speichert die ausführliche Form, sie kennt alle Möglichkeiten:
 
 ```
 Titel: Frankreich

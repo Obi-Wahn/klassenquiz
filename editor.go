@@ -191,14 +191,47 @@ func (s *Server) quizLaden(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusConflict, "In der Datei "+datei+" steckt ein Fehler. Bitte dort beheben: "+err.Error())
 		return
 	}
-	e := quizEingabe{Datei: datei, Stand: pruefsumme(roh), Titel: q.Titel, Fach: q.Fach, Klasse: q.Klasse, Notizen: q.Notizen, Zeit: q.Zeit, OhneTempo: q.OhneTempo}
+	e := quizEingabeAus(q)
+	e.Datei, e.Stand = datei, pruefsumme(roh)
 	if e.Titel == "" {
 		e.Titel = strings.TrimSuffix(datei, filepath.Ext(datei))
 	}
+	antworten(w, http.StatusOK, e)
+}
+
+func quizEingabeAus(q *Quiz) quizEingabe {
+	e := quizEingabe{Titel: q.Titel, Fach: q.Fach, Klasse: q.Klasse, Notizen: q.Notizen, Zeit: q.Zeit, OhneTempo: q.OhneTempo, Fragen: []frageEingabe{}}
 	for _, f := range q.Fragen {
 		e.Fragen = append(e.Fragen, eingabeAus(f))
 	}
-	antworten(w, http.StatusOK, e)
+	return e
+}
+
+// quizAus prüft, was der Editor schickt. Liegt ein Fehler an einer Frage, ist nr ihre Stelle, sonst -1.
+func (s *Server) quizAus(ein *quizEingabe, mitDateien bool) (q *Quiz, nr int, err error) {
+	q = &Quiz{Titel: einzeilig(ein.Titel), Fach: einzeilig(ein.Fach), Klasse: klasseSaeubern(ein.Klasse), Notizen: notizenSaeubern(ein.Notizen), Zeit: ein.Zeit, OhneTempo: ein.OhneTempo}
+	if q.Zeit != 0 && !zeitGueltig(q.Zeit) {
+		return nil, -1, fmt.Errorf("%w.", errZeit)
+	}
+	for i := range ein.Fragen {
+		f, err := ein.Fragen[i].frage()
+		if err == nil && mitDateien && f.Bild != "" {
+			if _, _, fehler := s.bildLesen(f.Bild); fehler != nil {
+				err = errors.New("Das Bild fehlt. Bitte neu auswählen")
+			}
+		}
+		if err == nil && mitDateien && f.Ton != "" {
+			if _, _, fehler := s.tonLesen(f.Ton); fehler != nil {
+				err = errors.New("Der Ton fehlt. Bitte neu auswählen")
+			}
+		}
+		if err != nil {
+			return nil, i, err
+		}
+		f.Zuordnung = Zuordnung{} // gehört zum Fragenpool, das Quiz hat seine eigene
+		q.Fragen = append(q.Fragen, *f)
+	}
+	return q, -1, nil
 }
 
 func (s *Server) quizSpeichern(w http.ResponseWriter, r *http.Request) {
@@ -206,37 +239,22 @@ func (s *Server) quizSpeichern(w http.ResponseWriter, r *http.Request) {
 	if !lesen(w, r, &ein) {
 		return
 	}
-	q := &Quiz{Titel: einzeilig(ein.Titel), Fach: einzeilig(ein.Fach), Klasse: klasseSaeubern(ein.Klasse), Notizen: notizenSaeubern(ein.Notizen), Zeit: ein.Zeit, OhneTempo: ein.OhneTempo}
+	q, nr, err := s.quizAus(&ein, true)
+	if err != nil && nr >= 0 {
+		antworten(w, http.StatusUnprocessableEntity, map[string]any{"fehler": err.Error(), "frage": nr})
+		return
+	}
+	if err != nil {
+		ablehnen(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
 	if q.Titel == "" {
 		ablehnen(w, http.StatusUnprocessableEntity, "Bitte gib dem Quiz einen Titel.")
 		return
 	}
-	if len(ein.Fragen) == 0 {
+	if len(q.Fragen) == 0 {
 		ablehnen(w, http.StatusUnprocessableEntity, "Das Quiz braucht mindestens eine Frage.")
 		return
-	}
-	if q.Zeit != 0 && !zeitGueltig(q.Zeit) {
-		ablehnen(w, http.StatusUnprocessableEntity, errZeit.Error()+".")
-		return
-	}
-	for i := range ein.Fragen {
-		f, err := ein.Fragen[i].frage()
-		if err == nil && f.Bild != "" {
-			if _, _, fehler := s.bildLesen(f.Bild); fehler != nil {
-				err = errors.New("Das Bild fehlt. Bitte neu auswählen")
-			}
-		}
-		if err == nil && f.Ton != "" {
-			if _, _, fehler := s.tonLesen(f.Ton); fehler != nil {
-				err = errors.New("Der Ton fehlt. Bitte neu auswählen")
-			}
-		}
-		if err != nil {
-			antworten(w, http.StatusUnprocessableEntity, map[string]any{"fehler": err.Error(), "frage": i})
-			return
-		}
-		f.Zuordnung = Zuordnung{} // gehört zum Fragenpool, das Quiz hat seine eigene
-		q.Fragen = append(q.Fragen, *f)
 	}
 
 	pfad := ""

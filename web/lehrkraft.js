@@ -92,17 +92,36 @@ async function kopieren(q) {
   } catch (f) { meldung = f.message; zeichnen(); }
 }
 
-async function uebernehmen(datei) {
-  meldung = erfolg = "";
-  try {
-    const antwort = await fetch("/api/lehrkraft/uebernehmen", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: datei })
-      .catch(() => { throw new Error("Keine Verbindung zum Quiz-Programm."); });
-    const inhalt = await antwort.json().catch(() => ({}));
-    if (!antwort.ok) throw new Error(inhalt.fehler || "Die Datei ließ sich nicht übernehmen.");
-    filtern("fach", ""); filtern("klasse", ""); // sonst ist das neue Quiz vielleicht ausgeblendet
-    erfolg = "✓ „" + inhalt.titel + "“ ist jetzt in deiner Liste.";
-  } catch (f) { meldung = f.message; }
+// Eine Textdatei mit einem Fehler lässt sich gleich im Editor berichtigen.
+let zumBerichtigen = "";
+function berichtigen() {
+  sessionStorage.setItem("importtext", zumBerichtigen);
+  location.href = "/lehrkraft/editor?import=1";
+}
+
+async function importieren(dateien) {
+  const fertig = [], schief = [];
+  zumBerichtigen = "";
+  for (const datei of dateien) {
+    try {
+      fertig.push("„" + await uebernehmen(datei) + "“");
+    } catch (f) {
+      schief.push((dateien.length > 1 ? datei.name + ": " : "") + f.message);
+      if (f.message.startsWith("In dieser Datei") && !(await datei.slice(0, 2).text()).startsWith("PK")) zumBerichtigen = await datei.text();
+    }
+  }
+  if (fertig.length) { filtern("fach", ""); filtern("klasse", ""); } // sonst ist das neue Quiz vielleicht ausgeblendet
+  erfolg = fertig.length ? "✓ Importiert: " + fertig.join(", ") : "";
+  meldung = schief.join(" ");
   zeichnen();
+}
+
+async function uebernehmen(datei) {
+  const antwort = await fetch("/api/lehrkraft/uebernehmen", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: datei })
+    .catch(() => { throw new Error("Keine Verbindung zum Quiz-Programm."); });
+  const inhalt = await antwort.json().catch(() => ({}));
+  if (!antwort.ok) throw new Error(inhalt.fehler || "Die Datei ließ sich nicht importieren.");
+  return inhalt.titel;
 }
 
 function quizzeile(q) {
@@ -113,7 +132,8 @@ function quizzeile(q) {
         : mehrzahl(q.fragen, "Frage", "Fragen") + (q.klasse ? " · Klasse " + q.klasse : "")),
       el("div", { class: "nebenbei" },
         q.lesbar && el("button", { class: "textknopf", "aria-label": q.titel + " kopieren", onclick: () => kopieren(q) }, "Kopieren"),
-        !q.fehler && el("a", { class: "textknopf", href: "/api/lehrkraft/weitergeben?" + adresse, download: "", "aria-label": q.titel + " weitergeben" }, "Weitergeben"))),
+        !q.fehler && el("a", { class: "textknopf", href: "/api/lehrkraft/weitergeben?" + adresse, download: "", "aria-label": q.titel + " exportieren" }, "Exportieren"),
+        q.lesbar && el("a", { class: "textknopf", href: "/lehrkraft/editor?ansicht=text&" + adresse, "aria-label": q.titel + " als Text öffnen" }, "Als Text"))),
     el("div", { class: "rechts" },
       q.lesbar && el("a", { class: "knopf", href: "/lehrkraft/editor?" + adresse, "aria-label": q.titel + " bearbeiten" }, "Bearbeiten"),
       !q.fehler && el("button", { class: "haupt", "aria-label": q.titel + " starten", onclick: () => tun("start", { datei: q.datei }) }, "Starten")));
@@ -129,14 +149,15 @@ function bereit(a) {
   const sichtbar = quizze.filter((q) => (!filter.fach || gleich(q.fach, filter.fach)) &&
     (!filter.klasse || klassenVon(q).some((k) => gleich(k, filter.klasse))));
   const gruppen = faecher.concat("").map((f) => [f, sichtbar.filter((q) => gleich(q.fach, f))]).filter(([, g]) => g.length);
-  const wahl = el("input", { type: "file", id: "uebernehmen", class: "nur-vorlesen", onchange: () => wahl.files[0] && uebernehmen(wahl.files[0]) });
+  const wahl = el("input", { type: "file", id: "importieren", class: "nur-vorlesen", multiple: true, onchange: () => wahl.files.length && importieren([...wahl.files]) });
   const neu = new URLSearchParams(Object.entries(filter).filter(([, w]) => w)).toString();
   zeigen(
     el("header", { class: "kopf" }, el("span", {}, "Klassenquiz"),
       el("button", { class: "klein", onclick: () => tun("abmelden") }, "Abmelden")),
-    el("h1", {}, "Quiz auswählen"), fehler(), erfolg && el("p", { class: "haken", role: "status" }, erfolg),
+    el("h1", {}, "Quiz auswählen"), fehler(), meldung && zumBerichtigen && el("button", { onclick: berichtigen }, "Als Text öffnen und berichtigen"), erfolg && el("p", { class: "haken", role: "status" }, erfolg),
     el("div", { class: "aktionen dateiwahl" }, el("a", { class: "knopf haupt", href: "/lehrkraft/editor" + (neu && "?" + neu) }, "＋ Neues Quiz erstellen"),
-      wahl, el("label", { class: "knopf", for: "uebernehmen" }, "Quiz-Datei übernehmen"),
+      el("a", { class: "knopf", href: "/lehrkraft/editor?ansicht=text" + (neu && "&" + neu) }, "Als Text schreiben"),
+      wahl, el("label", { class: "knopf", for: "importieren" }, "Quiz importieren"),
       el("a", { class: "knopf", href: "/lehrkraft/fragen" }, "Fragen der Klasse" + (a.eingereicht ? ": " + a.eingereicht + " zu prüfen" : " und Fragenpool"))),
     a.einreichen && el("p", { class: "leise" }, "Das Einreichen eigener Fragen ist offen."),
     a.fehler && el("p", { class: "fehler" }, a.fehler),
@@ -145,7 +166,7 @@ function bereit(a) {
       filterfeld("fach", "Fach", "Alle Fächer", faecher), filterfeld("klasse", "Klasse", "Alle Klassen", klassen)),
     quizze.length > 0 && !sichtbar.length && el("p", {}, "Dafür gibt es noch kein Quiz."),
     gruppen.map(([f, g]) => [faecher.length > 0 && el("h2", {}, f || "Ohne Fach"), el("ul", { class: "liste" }, g.map(quizzeile))]).flat(),
-    el("p", { class: "leise" }, "„Weitergeben“ lädt ein Quiz samt Bildern und Tönen als eine Datei herunter, zum Beispiel für eine Mail an Kollegen. Dort kommt sie mit „Quiz-Datei übernehmen“ in die Liste."),
+    el("p", { class: "leise" }, "„Exportieren“ lädt ein Quiz samt Bildern und Tönen als eine Datei herunter, zum Beispiel für eine Mail an Kollegen. Dort kommt sie mit „Quiz importieren“ in die Liste. Auch einfache Textdateien lassen sich importieren."),
     el("p", { class: "leise" }, "Die Quizze liegen als Textdateien in diesem Ordner. Von Hand hineingelegte Dateien erscheinen hier nach ein paar Sekunden."),
     el("p", { class: "pfad" }, a.ordner));
 }
