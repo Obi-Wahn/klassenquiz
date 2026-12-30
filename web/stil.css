@@ -130,3 +130,4 @@ input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-of
 .beamer .rangliste.lang li { font-size: .85em; padding-block: .35em; }
 @media (min-width: 60rem) { .beamer .rangliste.lang { columns: 2; column-gap: 1em; } }
 @media (min-width: 90rem) { .beamer .rangliste.lang { columns: 3; column-gap: 1em; } }
+.bildknoepfe label { margin: 0; }
