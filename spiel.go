@@ -317,6 +317,7 @@ type ansicht struct {
 	Einreichen     bool              `json:"einreichen,omitempty"`  // Einreichen ist offen (auch Schüler)
 	Auswertung     []frageAuswertung `json:"auswertung,omitempty"`  // schwerste Frage zuerst
 	Uebende        int               `json:"uebende,omitempty"`     // so viele üben gerade
+	Vorab          string            `json:"vorab,omitempty"`       // Lösung schon während der Frage
 	// nur Schüler
 	Name       string        `json:"name,omitempty"`
 	Wahl       []int         `json:"wahl,omitempty"`
@@ -486,6 +487,9 @@ func (s *Spiel) lehrkraftAnsicht() ansicht {
 	if s.phase == phaseEnde {
 		a.Auswertung = schwerZuerst(s.auswertung())
 	}
+	if s.phase == phaseFrage {
+		a.Vorab = vorab(s.frage())
+	}
 	if s.phase == phaseAufloesung {
 		for i, t := range s.teilnehmer {
 			a.Teilnehmer[i].Eingabe, a.Teilnehmer[i].WarRichtig = s.eingabe(t), s.hatRichtig(t, s.nr)
@@ -495,6 +499,29 @@ func (s *Spiel) lehrkraftAnsicht() ansicht {
 		}
 	}
 	return a
+}
+
+// vorab ist die Lösung als kurzer Text, nur für die Lehrkraft.
+func vorab(f *Frage) string {
+	switch f.Typ {
+	case typSchaetzen:
+		return mitEinheit(f, f.Zahl)
+	case typText:
+		return strings.Join(f.Loesungen, " / ")
+	case typReihenfolge:
+		return strings.Join(f.Antworten, " → ")
+	case typZuordnen:
+		paare := make([]string, len(f.Links))
+		for i, l := range f.Links {
+			paare[i] = l + " = " + f.Antworten[i]
+		}
+		return strings.Join(paare, ", ")
+	}
+	texte := make([]string, len(f.Richtig))
+	for i, r := range f.Richtig {
+		texte[i] = string(rune('A'+r)) + " " + f.Antworten[r]
+	}
+	return strings.Join(texte, ", ")
 }
 
 func (s *Spiel) schuelerAnsicht(t *Teilnehmer) ansicht {

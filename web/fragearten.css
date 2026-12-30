@@ -7,7 +7,7 @@
 /* Zuordnen */
 .paare { display: grid; gap: .5rem; margin: 1rem 0; }
 .paar { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: .8rem; width: 100%; min-height: 3.6rem; text-align: left; padding: .4rem .4rem .4rem .9rem; }
-.paar.aktiv { border-color: var(--tinte); box-shadow: 0 0 0 3px #ffd166; }
+.paar.aktiv { border-color: var(--tinte); box-shadow: 0 0 0 3px var(--fokus); }
 .partner, .luecke { min-height: 2.6rem; border-radius: .5rem; padding: .4rem .8rem; display: grid; align-items: center; overflow-wrap: anywhere; min-width: 0; }
 .partner { background: var(--farbe); color: #fff; }
 .luecke { border: 2px dashed var(--rand); color: var(--leise); justify-items: center; }
@@ -20,7 +20,7 @@
 /* Ton */
 .ton { position: relative; overflow: hidden; min-width: 15rem; min-height: 3.2rem; margin: .8rem 0; border-color: var(--haupt); }
 .ton .balken { background: var(--haupt); }
-.nimmt-auf { background: var(--schlecht); border-color: var(--schlecht); color: #fff; }
+.nimmt-auf { background: var(--schlecht-voll); border-color: var(--schlecht-voll); color: #fff; }
 
 /* Bild aufdecken */
 .aufdecken { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: 1rem; }
@@ -31,6 +31,6 @@
   .beamer .paare-offen .antworten, .beamer .antworten.folge { grid-template-columns: 1fr; }
 }
 .beamer .folge .antwort, .beamer .paare-offen .antwort, .beamer .paare-offen .links li { min-height: 2.4em; font-size: 1.1em; padding-block: .25em; }
-.beamer .antworten.folge, .beamer .paare-offen .antworten, .beamer .paare-offen .links { gap: .4em; }
-.beamer .paare-offen .antwort, .beamer .paare-offen .links li { min-height: 2.7em; }
+.beamer .antworten.folge, .beamer .paare-offen .antworten, .beamer .paare-offen .links { gap: .4em; margin: 0; }
+.beamer .paare-offen .antwort, .beamer .paare-offen .links li { min-height: 2.6em; font-size: 1.1em; border-width: .1em; }
 .editor fieldset > .klein { margin: .3rem 0 .8rem; }

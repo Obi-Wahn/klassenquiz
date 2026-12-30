@@ -6,8 +6,12 @@ let quiz = { datei: adresse.get("datei") || "", stand: "", titel: "", fach: adre
 let geaendert = false;
 let sicher = "";    // Knopf, der auf die Bestätigung wartet
 
-const liste = el("div", {});
+// Links steht die Liste, rechts, was gerade gewählt ist: eine Frage, "quiz" (Titel und Einstellungen) oder "neu"
+let aktiv = "quiz";
+const liste = el("nav", { class: "seite", "aria-label": "Fragen im Quiz" });
+const bereich = el("div", { class: "haupt-teil" });
 const status = el("p", { role: "status" });
+const quizname = el("span", { class: "name" });
 const titel = el("input", { type: "text", id: "titel", maxlength: 100, oninput: () => { quiz.titel = titel.value; merken(); } });
 const speicherknopf = el("button", { type: "button", class: "haupt", onclick: speichern }, "Speichern");
 
@@ -18,6 +22,7 @@ window.addEventListener("beforeunload", (e) => { if (geaendert) e.preventDefault
 function merken() {
   geaendert = true;
   if (sicher) { sicher = ""; zeichnen(); }
+  if (!textmodus) listeZeichnen();
   melden("Noch nicht gespeichert.");
 }
 
@@ -29,9 +34,59 @@ function melden(text, istFehler) {
 // ---------- Zeichnen ----------
 
 function zeichnen(fokus) {
-  liste.replaceChildren(...quiz.fragen.map(karte));
-  if (fokus) (document.getElementById(fokus) || titel).focus();
+  if (typeof aktiv === "object" && !quiz.fragen.includes(aktiv)) aktiv = "quiz";
+  listeZeichnen();
+  bereich.replaceChildren(aktiv === "quiz" ? quizfelder() : aktiv === "neu" ? neueFrageWaehlen() : karte(aktiv, quiz.fragen.indexOf(aktiv)));
+  if (fokus) (document.getElementById(fokus) || document.getElementById("titel") || speicherknopf).focus();
 }
+
+function oeffnen(ziel, fokus) {
+  aktiv = ziel; sicher = "";
+  zeichnen(fokus);
+  if (bereich.getBoundingClientRect().top < 0 || matchMedia("(max-width: 55.99rem)").matches) bereich.scrollIntoView({ block: "start" });
+}
+
+const listenknopf = (ziel, nr, text, klein, falsch) => el("button", {
+  type: "button", class: "listenknopf" + (falsch ? " falsch" : ""), "aria-current": String(aktiv === ziel),
+  onclick: () => oeffnen(ziel, ziel === "quiz" ? "titel" : "f" + ziel.id + "text"),
+}, nr && el("span", { class: "nr" }, nr), el("span", {}, el("span", { class: "text" }, text), el("span", { class: "leise" }, klein)));
+
+function listeZeichnen() {
+  quizname.replaceChildren(quiz.titel || "Neues Quiz", el("small", {}, [quiz.fach, quiz.klasse && "Klasse " + quiz.klasse].filter(Boolean).join(" · ")));
+  const vorher = liste.querySelector(".fragenliste"), hoehe = vorher ? vorher.scrollTop : 0;
+  const fragen = el("ol", { class: "fragenliste" }, quiz.fragen.map((f, i) =>
+    el("li", {}, listenknopf(f, i + 1, f.text || "Noch ohne Text", arten[f.art], fehlerFrage === f))));
+  liste.replaceChildren(umschalter(),
+    listenknopf("quiz", "", "Titel und Einstellungen", "Fach, Klasse, Zeitlimit"), fragen,
+    el("button", { type: "button", class: "breit", id: "dazu", onclick: () => oeffnen("neu", "art-auswahl") }, "＋ Frage hinzufügen"),
+    el("button", { type: "button", class: "breit", id: "ausPool", onclick: () => { oeffnen("neu"); poolOeffnen(); } }, "＋ Aus dem Fragenpool"));
+  fragen.scrollTop = hoehe;
+}
+
+const umschalter = () => el("div", { class: "umschalter", role: "group", "aria-label": "Ansicht" },
+  el("button", { type: "button", "aria-pressed": String(!textmodus), onclick: () => textmodus && zuDenFeldern() }, "Einzeln"),
+  el("button", { type: "button", "aria-pressed": String(textmodus), onclick: () => textmodus || zumText() }, "Als Text"));
+
+function frageDazu(...neue) {
+  quiz.fragen.push(...neue);
+  aktiv = neue[0]; // vor merken(), das die Liste zeichnet
+  merken();
+  oeffnen(neue[0], "f" + neue[0].id + "text");
+}
+
+function neueFrageWaehlen() {
+  poolbereich.replaceChildren();
+  return el("section", {}, el("h1", {}, "Was für eine Frage soll es sein?"),
+    el("div", { class: "arten" }, Object.entries(arten).map(([art, name]) => el("button", { type: "button", id: "art-" + art, onclick: () => frageDazu(neueFrage(art)) },
+      name, el("span", { class: "leise" }, artHinweis[art])))),
+    poolbereich);
+}
+
+const artHinweis = {
+  auswahl: "Eine oder mehrere sind richtig", "wahr-falsch": "Eine Aussage beurteilen", schaetzen: "Eine Zahl schätzen",
+  bild: "Eine Frage zu einem Bild", text: "Ein Wort oder einen Namen schreiben", reihenfolge: "In die richtige Folge bringen",
+  zuordnen: "Passende Paare finden", ton: "Eine Frage zu einem Ton", puzzle: "Das Bild erscheint Stück für Stück",
+};
 
 function karte(f, nr) {
   const id = "f" + f.id;
@@ -43,21 +98,24 @@ function karte(f, nr) {
     },
   }, zeichen);
   const weg = sicher === id;
-  return el("section", { class: "karte" + (fehlerFrage === f ? " falsch" : ""), id, "aria-label": "Frage " + (nr + 1) },
-    el("div", { class: "frage-kopf" }, el("h2", {}, "Frage " + (nr + 1)), artwahl(f, id, "Art der Frage " + (nr + 1)),
-      schieben(-1, "oben", "↑"), schieben(1, "unten", "↓"),
+  return el("section", { id, "aria-label": "Frage " + (nr + 1) },
+    el("div", { class: "titelzeile" }, el("h1", {}, "Frage " + (nr + 1)),
+      schieben(-1, "oben", "↑ Nach oben"), schieben(1, "unten", "↓ Nach unten"),
       el("button", {
-        type: "button", class: "klein", id: id + "weg", "aria-label": weg ? null : "Frage " + (nr + 1) + " löschen", onclick: () => {
+        type: "button", class: "klein" + (weg ? " sicher" : ""), id: id + "weg", "aria-label": weg ? null : "Frage " + (nr + 1) + " löschen", onclick: () => {
           if (!weg) { sicher = id; return zeichnen(id + "weg"); }
-          sicher = ""; quiz.fragen.splice(nr, 1); merken();
-          const danach = quiz.fragen[nr] || quiz.fragen[nr - 1];
-          zeichnen(danach ? "f" + danach.id + "text" : "titel");
+          sicher = ""; quiz.fragen.splice(nr, 1);
+          aktiv = quiz.fragen[nr] || quiz.fragen[nr - 1] || "quiz";
+          merken();
+          zeichnen(aktiv === "quiz" ? "titel" : "f" + aktiv.id + "text");
         },
       }, weg ? "Wirklich löschen?" : "Löschen")),
     fehlerFrage === f && el("p", { class: "fehler", role: "alert" }, f.fehler),
-    fragenfelder(f, id),
-    el("div", { class: "zeitfeld" }, el("label", { for: id + "zeit" }, "Zeitlimit"),
-      zeitwahl(id + "zeit", f.zeit, [[0, quiz.zeit ? "wie im ganzen Quiz (" + quiz.zeit + " Sekunden)" : "wie im ganzen Quiz (ohne)"], [-1, "ohne"]], (n) => { f.zeit = n; merken(); })));
+    el("div", { class: "zahlen gleich" },
+      el("div", {}, el("label", { class: "feld", for: id + "art" }, "Art der Frage"), artwahl(f, id, null)),
+      el("div", {}, el("label", { class: "feld", for: id + "zeit" }, "Zeitlimit"),
+        zeitwahl(id + "zeit", f.zeit, [[0, quiz.zeit ? "wie im Quiz (" + quiz.zeit + " Sekunden)" : "wie im Quiz (ohne)"], [-1, "ohne"]], (n) => { f.zeit = n; merken(); }))),
+    fragenfelder(f, id));
 }
 
 // Auswahl für ein Zeitlimit. Von Hand eingetragene Zeiten bleiben wählbar.
@@ -93,9 +151,7 @@ async function poolOeffnen() {
   const gewaehlt = new Set();
   const zu = () => { poolbereich.replaceChildren(); document.getElementById("ausPool").focus(); };
   const dazu = el("button", { type: "button", class: "haupt", disabled: true, onclick: () => {
-    const neue = pool.filter((p) => gewaehlt.has(p.id)).map((p) => vomServer(p.frage));
-    quiz.fragen.push(...neue);
-    zu(); merken(); zeichnen("f" + neue[0].id + "text");
+    frageDazu(...pool.filter((p) => gewaehlt.has(p.id)).map((p) => vomServer(p.frage)));
   } }, "Übernehmen");
   poolbereich.replaceChildren(el("section", { class: "karte", "aria-label": "Fragenpool" },
     poolliste(pool, gewaehlt, () => {
@@ -154,10 +210,8 @@ function frageFehler(f, text) {
   if (textmodus) return melden("Noch nicht gespeichert. Frage " + (quiz.fragen.indexOf(f) + 1) + ": " + text.replace(/[.!]?$/, "."), true);
   fehlerFrage = f;
   f.fehler = text.replace(/[.!]?$/, ".");
-  zeichnen();
+  oeffnen(f);
   melden("Noch nicht gespeichert: Frage " + (quiz.fragen.indexOf(f) + 1) + " ist nicht vollständig.", true);
-  const k = document.getElementById("f" + f.id);
-  if (k) k.scrollIntoView({ block: "start" });
 }
 
 const loeschen = el("div", {});
@@ -181,35 +235,24 @@ const vorschlaege = (id) => el("datalist", { id }, (bekannt[id] || []).map((w) =
 function aufbauen() {
   titel.value = quiz.titel;
   zeigen(
-    el("header", { class: "kopf" }, el("a", { href: "/lehrkraft", class: "knopf klein" }, "← Zur Quiz-Auswahl"), loeschen),
-    el("div", { class: "frage-kopf" }, el("h1", {}, quiz.datei ? "Quiz bearbeiten" : "Neues Quiz"),
-      el("button", { type: "button", id: "ansicht", onclick: textmodus ? zuDenFeldern : zumText }, textmodus ? "Ansicht mit Feldern" : "Als Text schreiben")),
-    ...(textmodus ? textansicht() : felderansicht()),
-    el("div", { class: "speicherleiste" }, speicherknopf, status));
-  loeschknopf();
+    el("header", { class: "kopf speicherkopf" }, el("a", { href: "/lehrkraft" }, "← Quizze"), quizname,
+      el("span", { class: "schub" }), modusKnopf(), status, speicherknopf),
+    textmodus ? el("div", { class: "geteilt textseite" }, textansicht()) : el("div", { class: "geteilt bearbeiten" }, liste, bereich));
+  listeZeichnen();
   if (!textmodus) zeichnen();
 }
 
-function felderansicht() {
-  return [
+function quizfelder() {
+  loeschknopf();
+  return el("section", {},
+    el("h1", {}, quiz.datei ? "Titel und Einstellungen" : "Neues Quiz"),
     el("label", { for: "titel", class: "feld" }, "Titel"), titel,
     el("div", { class: "zahlen gleich" },
       el("div", {}, el("label", { for: "fach", class: "feld" }, "Fach (freiwillig)"), eingabe(quiz, "fach", "fach", { list: "faecher", maxlength: 40 })),
       el("div", {}, el("label", { for: "klasse", class: "feld" }, "Klasse (freiwillig)"), eingabe(quiz, "klasse", "klasse", { list: "klassen", maxlength: 60, placeholder: "z. B. 7 oder 7a, 7b" }))),
     vorschlaege("faecher"), vorschlaege("klassen"),
     spielregeln(),
-    liste,
-    el("h2", {}, "Frage hinzufügen"),
-    el("div", { class: "aktionen" }, Object.entries(arten).map(([art, name]) => el("button", {
-      type: "button", onclick: () => {
-        const f = neueFrage(art);
-        quiz.fragen.push(f); merken(); zeichnen("f" + f.id + "text");
-        document.getElementById("f" + f.id).scrollIntoView({ block: "start" });
-      },
-    }, "＋ " + name)),
-      el("button", { type: "button", id: "ausPool", onclick: poolOeffnen }, "＋ Aus dem Fragenpool")),
-    poolbereich,
-  ];
+    el("div", { class: "aktionen" }, !quiz.fragen.length && el("button", { type: "button", class: "haupt", onclick: () => oeffnen("neu", "art-auswahl") }, "＋ Erste Frage hinzufügen"), loeschen));
 }
 
 (async () => {
@@ -240,6 +283,7 @@ function felderansicht() {
     merken();
     return;
   }
+  if (quiz.datei && quiz.fragen.length) aktiv = quiz.fragen[0];
   aufbauen();
   if (quiz.fragen.length && !quiz.datei) merken();
   if (adresse.get("ansicht") === "text") return zumText();

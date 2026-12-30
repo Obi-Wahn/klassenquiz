@@ -73,7 +73,8 @@ func (s *Server) routen() http.Handler {
 		"/web/fragen.js": "fragen.js", "/web/fragenfelder.js": "fragenfelder.js",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
 		"/web/fragearten.js": "fragearten.js", "/web/artenfelder.js": "artenfelder.js", "/web/fragearten.css": "fragearten.css",
-		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/textansicht.js": "textansicht.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/uhr.js": "uhr.js", "/web/symbol.svg": "symbol.svg",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/textansicht.js": "textansicht.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/uhr.js": "uhr.js", "/web/modus.js": "modus.js",
+		"/web/schrift/lexend.woff2": "schrift/lexend.woff2", "/web/schrift/lexend-ext.woff2": "schrift/lexend-ext.woff2", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
@@ -149,7 +150,7 @@ func (s *Server) routen() http.Handler {
 
 // Feste Inhaltstypen: Windows liest sie sonst aus der Registry, und dort stehen teils falsche.
 var inhaltstypen = map[string]string{"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
-	"js": "text/javascript; charset=utf-8", "svg": "image/svg+xml"}
+	"js": "text/javascript; charset=utf-8", "svg": "image/svg+xml", "woff2": "font/woff2"}
 
 func statisch(datei string) http.HandlerFunc {
 	inhalt, err := webDateien.ReadFile("web/" + datei)
@@ -157,9 +158,13 @@ func statisch(datei string) http.HandlerFunc {
 		panic(err)
 	}
 	typ := inhaltstypen[datei[strings.LastIndex(datei, ".")+1:]]
+	merken := "no-cache"
+	if typ == "font/woff2" {
+		merken = "max-age=604800" // Die Schrift ändert sich nicht, das spart Last im WLAN
+	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", typ)
-		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Cache-Control", merken)
 		w.Write(inhalt)
 	}
 }

@@ -20,6 +20,22 @@ function zeigen(...kinder) {
 }
 
 const buchstabe = (i) => "ABCDEF"[i];
+// Wie weit das Quiz ist, ein Strich je Frage
+function fortschritt(nr, von) {
+  return el("div", { class: "fortschritt", "aria-hidden": "true" }, Array.from({ length: von }, (_, i) => el("span", { class: i <= nr ? "da" : "" })));
+}
+
+const lang = (text, ab) => (text.length > ab ? " lang" : "");
+
+// Leiste der Lehrkraft. offene: so viele Fragen der Klasse sind zu prüfen
+function leiste(hier, offene, ...rechts) {
+  const ziel = (name, adresse, mehr) => el("a", { href: adresse, class: hier === name ? "hier" : "", "aria-current": hier === name && "page" }, name, mehr);
+  return el("header", { class: "kopf" }, el("span", { class: "name" }, "Klassenquiz"),
+    ziel("Quizze", "/lehrkraft"),
+    ziel("Fragen der Klasse", "/lehrkraft/fragen", offene > 0 && [" ", el("span", { class: "zahlmarke" }, offene + " neu")]),
+    el("span", { class: "schub" }), modusKnopf(), rechts);
+}
+
 const mehrzahl = (n, eins, viele) => n + " " + (n === 1 ? eins : viele);
 
 async function senden(pfad, daten) {
@@ -120,7 +136,8 @@ function ergebnissatz(f, geantwortet, anzahl) {
 
 // Antworten als Balken mit Lösung (Beamer und Lehrkraft)
 function verteilung(frage, anzahl) {
-  return el("ol", { class: "antworten" }, frage.antworten.map((text, i) => {
+  const laengste = frage.antworten.reduce((a, b) => (a.length > b.length ? a : b), "");
+  return el("ol", { class: "antworten n" + frage.antworten.length + lang(laengste, 45) }, frage.antworten.map((text, i) => {
     const offen = !frage.richtig;
     const richtig = !offen && frage.richtig.includes(i);
     const n = frage.verteilung ? frage.verteilung[i] : 0;

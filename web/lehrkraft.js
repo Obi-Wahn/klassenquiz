@@ -40,7 +40,7 @@ const fehler = () => meldung && el("p", { class: "fehler", role: "alert" }, meld
 function anmelden() {
   const feld = el("input", { id: "pin", type: "password", autocomplete: "current-password", required: true });
   const text = el("p", { class: "fehler", role: "alert" });
-  zeigen(el("form", {
+  zeigen(el("header", { class: "kopf" }, el("span", { class: "name" }, "Klassenquiz"), el("span", { class: "schub" }), modusKnopf()), el("form", {
     class: "karte", onsubmit: async (e) => {
       e.preventDefault();
       text.textContent = "";
@@ -74,14 +74,17 @@ function werte(liste) {
     .sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
 }
 
-function filterfeld(feld, name, alle, auswahl) {
+// Eine Gruppe von Filtern mit der Anzahl der Quizze dahinter
+function filtergruppe(feld, name, alle, auswahl, zahl) {
   if (!auswahl.length) return null;
-  const e = el("select", { id: "filter-" + feld, onchange: () => {
-    filtern(feld, e.value); erfolg = ""; zeichnen();
-    document.getElementById("filter-" + feld).focus();
-  } }, el("option", { value: "" }, alle),
-    auswahl.map((w) => el("option", { value: w, selected: gleich(w, filter[feld]) }, w)));
-  return el("div", {}, el("label", { for: "filter-" + feld }, name), e);
+  const knopf = (wert, text) => {
+    const id = "filter-" + feld + "-" + (auswahl.indexOf(wert) + 1);
+    return el("button", { type: "button", class: "filterknopf", id, "aria-pressed": String(gleich(wert, filter[feld])), onclick: () => {
+      filtern(feld, wert); erfolg = ""; zeichnen();
+      document.getElementById(id).focus();
+    } }, el("span", {}, text), el("span", {}, zahl(wert)));
+  };
+  return el("div", { class: "filtergruppe" }, el("h2", {}, name), knopf("", alle), auswahl.map((w) => knopf(w, w)));
 }
 
 async function kopieren(q) {
@@ -126,18 +129,28 @@ async function uebernehmen(datei) {
 
 function quizzeile(q) {
   const adresse = "datei=" + encodeURIComponent(q.datei);
+  const mehr = [
+    q.lesbar && el("button", { type: "button", onclick: () => kopieren(q) }, "Kopieren"),
+    !q.fehler && el("a", { href: "/api/lehrkraft/weitergeben?" + adresse, download: "" }, "Exportieren"),
+    q.lesbar && el("a", { href: "/lehrkraft/editor?ansicht=text&" + adresse }, "Als Text öffnen")].filter(Boolean);
   return el("li", {},
-    el("div", {}, el("strong", {}, q.titel),
+    el("div", {}, el("div", { class: "quizname" }, q.titel),
       el("div", { class: q.fehler ? "fehler" : "leise" }, q.fehler ? q.datei + ": " + q.fehler
-        : mehrzahl(q.fragen, "Frage", "Fragen") + (q.klasse ? " · Klasse " + q.klasse : "")),
-      el("div", { class: "nebenbei" },
-        q.lesbar && el("button", { class: "textknopf", "aria-label": q.titel + " kopieren", onclick: () => kopieren(q) }, "Kopieren"),
-        !q.fehler && el("a", { class: "textknopf", href: "/api/lehrkraft/weitergeben?" + adresse, download: "", "aria-label": q.titel + " exportieren" }, "Exportieren"),
-        q.lesbar && el("a", { class: "textknopf", href: "/lehrkraft/editor?ansicht=text&" + adresse, "aria-label": q.titel + " als Text öffnen" }, "Als Text"))),
+        : mehrzahl(q.fragen, "Frage", "Fragen") + (q.klasse ? " · Klasse " + q.klasse : ""))),
     el("div", { class: "rechts" },
+      mehr.length > 0 && el("details", { class: "mehr" }, el("summary", { "aria-label": "Mehr zu " + q.titel }, "Mehr …"), el("div", {}, mehr)),
       q.lesbar && el("a", { class: "knopf", href: "/lehrkraft/editor?" + adresse, "aria-label": q.titel + " bearbeiten" }, "Bearbeiten"),
       !q.fehler && el("button", { class: "haupt", "aria-label": q.titel + " starten", onclick: () => tun("start", { datei: q.datei }) }, "Starten")));
 }
+
+// Ein Klick daneben, auf einen Eintrag oder Escape schließt das Menü „Mehr …“
+document.addEventListener("click", (e) => document.querySelectorAll(".mehr[open]").forEach((m) => {
+  if (!m.contains(e.target) || !e.target.closest("summary")) m.open = false;
+}));
+document.addEventListener("keydown", (e) => {
+  const offen = e.key === "Escape" && document.querySelector(".mehr[open]");
+  if (offen) { offen.open = false; offen.firstChild.focus(); }
+});
 
 function bereit(a) {
   const quizze = a.quizze || [];
@@ -151,24 +164,28 @@ function bereit(a) {
   const gruppen = faecher.concat("").map((f) => [f, sichtbar.filter((q) => gleich(q.fach, f))]).filter(([, g]) => g.length);
   const wahl = el("input", { type: "file", id: "importieren", class: "nur-vorlesen", multiple: true, onchange: () => wahl.files.length && importieren([...wahl.files]) });
   const neu = new URLSearchParams(Object.entries(filter).filter(([, w]) => w)).toString();
+  const mitFilter = faecher.length + klassen.length > 0;
   zeigen(
-    el("header", { class: "kopf" }, el("span", {}, "Klassenquiz"),
-      el("button", { class: "klein", onclick: () => tun("abmelden") }, "Abmelden")),
-    el("h1", {}, "Quiz auswählen"), fehler(), meldung && zumBerichtigen && el("button", { onclick: berichtigen }, "Als Text öffnen und berichtigen"), erfolg && el("p", { class: "haken", role: "status" }, erfolg),
-    el("div", { class: "aktionen dateiwahl" }, el("a", { class: "knopf haupt", href: "/lehrkraft/editor" + (neu && "?" + neu) }, "＋ Neues Quiz erstellen"),
-      el("a", { class: "knopf", href: "/lehrkraft/editor?ansicht=text" + (neu && "&" + neu) }, "Als Text schreiben"),
-      wahl, el("label", { class: "knopf", for: "importieren" }, "Quiz importieren"),
-      el("a", { class: "knopf", href: "/lehrkraft/fragen" }, "Fragen der Klasse" + (a.eingereicht ? ": " + a.eingereicht + " zu prüfen" : " und Fragenpool"))),
-    a.einreichen && el("p", { class: "leise" }, "Das Einreichen eigener Fragen ist offen."),
-    a.fehler && el("p", { class: "fehler" }, a.fehler),
-    !quizze.length && el("p", {}, "Im Ordner liegt noch kein Quiz."),
-    (faecher.length || klassen.length) && el("div", { class: "filter" },
-      filterfeld("fach", "Fach", "Alle Fächer", faecher), filterfeld("klasse", "Klasse", "Alle Klassen", klassen)),
-    quizze.length > 0 && !sichtbar.length && el("p", {}, "Dafür gibt es noch kein Quiz."),
-    gruppen.map(([f, g]) => [faecher.length > 0 && el("h2", {}, f || "Ohne Fach"), el("ul", { class: "liste" }, g.map(quizzeile))]).flat(),
-    el("p", { class: "leise" }, "„Exportieren“ lädt ein Quiz samt Bildern und Tönen als eine Datei herunter, zum Beispiel für eine Mail an Kollegen. Dort kommt sie mit „Quiz importieren“ in die Liste. Auch einfache Textdateien lassen sich importieren."),
-    el("p", { class: "leise" }, "Die Quizze liegen als Textdateien in diesem Ordner. Von Hand hineingelegte Dateien erscheinen hier nach ein paar Sekunden."),
-    el("p", { class: "pfad" }, a.ordner));
+    leiste("Quizze", a.eingereicht, el("button", { class: "leistenknopf", onclick: () => tun("abmelden") }, "Abmelden")),
+    el("div", { class: "geteilt auswahlseite" + (mitFilter ? "" : " ohne-filter") },
+      mitFilter && el("aside", { class: "seite", "aria-label": "Filtern" },
+        filtergruppe("fach", "Fach", "Alle Fächer", faecher, (f) => quizze.filter((q) => !f || gleich(q.fach, f)).length),
+        filtergruppe("klasse", "Klasse", "Alle Klassen", klassen, (k) => quizze.filter((q) => !k || klassenVon(q).some((x) => gleich(x, k))).length)),
+      el("section", { class: "haupt-teil" },
+        el("div", { class: "titelzeile dateiwahl" }, el("h1", {}, "Deine Quizze"),
+          wahl, el("label", { class: "knopf", for: "importieren" }, "Importieren"),
+          el("a", { class: "knopf", href: "/lehrkraft/editor?ansicht=text" + (neu && "&" + neu) }, "Als Text schreiben"),
+          el("a", { class: "knopf haupt", href: "/lehrkraft/editor" + (neu && "?" + neu) }, "＋ Neues Quiz")),
+        fehler(), meldung && zumBerichtigen && el("button", { onclick: berichtigen }, "Als Text öffnen und berichtigen"), erfolg && el("p", { class: "haken", role: "status" }, erfolg),
+        a.einreichen && el("p", { class: "leise" }, "Das Einreichen eigener Fragen ist offen."),
+        a.fehler && el("p", { class: "fehler" }, a.fehler),
+        !quizze.length && el("p", {}, "Im Ordner liegt noch kein Quiz."),
+        quizze.length > 0 && !sichtbar.length && el("p", {}, "Dafür gibt es noch kein Quiz."),
+        gruppen.map(([f, g]) => [faecher.length > 0 && el("h2", {}, f || "Ohne Fach"), el("ul", { class: "liste" }, g.map(quizzeile))]).flat(),
+        el("details", { class: "hilfe" }, el("summary", {}, "Weitergeben und Ablageort"),
+          el("p", { class: "leise" }, "„Exportieren“ unter „Mehr …“ lädt ein Quiz samt Bildern und Tönen als eine Datei herunter, zum Beispiel für eine Mail an Kollegen. Dort kommt sie mit „Importieren“ in die Liste. Auch einfache Textdateien lassen sich importieren."),
+          el("p", { class: "leise" }, "Die Quizze liegen als Textdateien in diesem Ordner. Von Hand hineingelegte Dateien erscheinen hier nach ein paar Sekunden."),
+          el("p", { class: "pfad" }, a.ordner)))));
 }
 
 // Bild aufdecken: Es läuft von selbst, die Lehrkraft kann eingreifen.
@@ -194,47 +211,81 @@ function spiel(a) {
     zwischenstand: "Nächste Frage",
     siegerehrung: a.naechsterPlatz ? "Platz " + a.naechsterPlatz + " zeigen" : "Tabelle zeigen",
   }[a.phase];
+  const ende = a.phase === "ende";
+  const abbruch = a.uebende && sicher === "beenden" ? "Wirklich beenden, obwohl noch geübt wird?" : ende ? "Fertig, Ergebnisse löschen"
+    : sicher === "beenden" ? "Wirklich abbrechen und alles löschen?" : "Quiz abbrechen";
+  const beenden = el("button", { class: ende ? "haupt" : sicher === "beenden" ? "sicher" : "", onclick: () => {
+    if ((ende && !a.uebende) || sicher === "beenden") return tun("beenden");
+    sicher = "beenden"; zeichnen();
+  } }, abbruch);
   zeigen(
-    el("header", { class: "kopf" }, el("strong", {}, a.titel),
-      el("a", { href: "/beamer", target: "klassenquiz-beamer", class: "knopf klein" }, "Beamer-Ansicht öffnen ↗")),
-    fehler(),
-    a.phase === "warten" && el("section", { class: "karte breit" }, el("p", {}, "Die Klasse macht hier mit:"),
-      el("p", { class: "adresse" }, a.adresse.replace(/^http:\/\//, "")),
-      el("p", {}, "Code ", el("strong", { class: "code" }, a.code))),
-    f && el("section", { class: "karte breit" },
-      el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
-      el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)), bildZurFrage(f), aufdeckknoepfe(a), tonZurFrage(f), antwortbereich(f, a.geantwortet),
-      el("p", {}, ergebnissatz(f, a.geantwortet, a.anzahl))),
-    a.phase === "zwischenstand" && el("h1", {}, "Zwischenstand"),
-    a.phase === "siegerehrung" && el("h1", {}, "Siegerehrung"),
-    a.phase === "ende" && el("h1", {}, "Ergebnis"),
-    podest(a.podest),
-    el("div", { class: "aktionen" },
-      naechster && el("button", { class: "haupt", onclick: () => tun("weiter", { stand: a.stand }) }, naechster),
-      f && f.ende && el("button", { onclick: () => tun("uhr-stoppen", { stand: a.stand }) }, "Uhr stoppen"),
-      el("button", {
-        class: a.phase === "ende" ? "haupt" : "", onclick: () => {
-          if ((a.phase === "ende" && !a.uebende) || sicher === "beenden") return tun("beenden");
-          sicher = "beenden"; zeichnen();
-        },
-      }, a.uebende && sicher === "beenden" ? "Wirklich beenden, obwohl noch geübt wird?" : a.phase === "ende" ? "Fertig, Ergebnisse löschen" : sicher === "beenden" ? "Wirklich abbrechen und alles löschen?" : "Quiz abbrechen")),
-    a.phase === "ende" && el("p", {}, a.uebende ? mehrzahl(a.uebende, "Kind übt", "Kinder üben") + " gerade auf dem eigenen Gerät. Mit „Fertig“ endet auch das Üben."
-      : "Die Kinder können die Fragen jetzt auf ihren Geräten üben, bis du auf „Fertig“ tippst."),
-    tabelle(a.rangliste, a.phase === "ende" && a.fragen),
-    auswertung(a.auswertung),
-    a.phase !== "ende" && el("h2", {}, mehrzahl(a.anzahl, "Teilnehmer", "Teilnehmer")),
-    a.phase !== "ende" && el("ul", { class: "liste schmal" }, teilnehmer.map((t) => el("li", {},
-      el("span", {}, t.name, !t.verbunden && el("span", { class: "leise" }, " · nicht verbunden")),
-      el("span", { class: "rechts" }, t.eingabe && el("span", { class: t.warRichtig ? "haken" : "" }, (t.warRichtig ? "✓ " : "") + t.eingabe),
-          t.eingabe && !t.warRichtig && f.typ === "text" && el("button", {
-            class: "klein", "aria-label": "Antwort von " + t.name + " gelten lassen",
-            onclick: () => tun("gelten", { id: t.id, stand: a.stand }),
-          }, "Gelten lassen"),
-          a.phase === "frage" && el("span", { class: "leise" }, t.geantwortet ? "✓ geantwortet " : ""),
-          el("button", {
-            class: "klein", "aria-label": t.name + " entfernen", onclick: () => {
-              if (sicher === "weg" + t.id) { sicher = ""; return tun("entfernen", { id: t.id }); }
-              sicher = "weg" + t.id; zeichnen();
-            },
-          }, sicher === "weg" + t.id ? "Wirklich entfernen?" : "Entfernen"))))));
+    el("header", { class: "kopf" }, el("span", { class: "name" }, a.titel), !ende && el("span", {}, "Code ", el("strong", {}, a.code)),
+      el("span", { class: "schub" }), modusKnopf(), el("a", { href: "/beamer", target: "klassenquiz-beamer" }, "Beamer-Ansicht öffnen ↗")),
+    el("div", { class: "geteilt laufend" },
+      el("section", { class: "haupt-teil steuerung" },
+        f && fortschritt(f.nr, f.von),
+        fehler(),
+        a.phase === "warten" && el("section", {}, el("h1", {}, "Die Klasse macht hier mit"),
+          el("p", { class: "adresse" }, a.adresse.replace(/^http:\/\//, "")),
+          el("p", {}, "Code ", el("strong", { class: "code" }, a.code)),
+          el("p", { class: "leise" }, "Auf dem Beamer steht dazu ein QR-Code zum Scannen.")),
+        f && el("section", {},
+          el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
+          el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)),
+          loesungVorab(a), bildZurFrage(f), aufdeckknoepfe(a), tonZurFrage(f), antwortbereich(f, a.geantwortet),
+          geloest(f) && el("p", {}, ergebnissatz(f, a.geantwortet, a.anzahl))),
+        a.phase === "zwischenstand" && el("h1", {}, "Zwischenstand"),
+        a.phase === "siegerehrung" && el("h1", {}, "Siegerehrung"),
+        ende && el("h1", {}, "Ergebnis"),
+        podest(a.podest),
+        ende && el("p", {}, a.uebende ? mehrzahl(a.uebende, "Kind übt", "Kinder üben") + " gerade auf dem eigenen Gerät. Mit „Fertig“ endet auch das Üben."
+          : "Die Kinder können die Fragen jetzt auf ihren Geräten üben, bis du auf „Fertig“ tippst."),
+        !ende && tabelle(a.rangliste),
+        auswertung(a.auswertung),
+        el("div", { class: "aktionen fest" }, beenden,
+          f && f.ende && el("button", { onclick: () => tun("uhr-stoppen", { stand: a.stand }) }, "Uhr stoppen"),
+          naechster && el("button", { class: "haupt", onclick: () => tun("weiter", { stand: a.stand }) }, naechster))),
+      el("aside", { class: "seite" }, ende ? [el("h2", {}, "Tabelle"), tabelle(a.rangliste, a.fragen)] : teilnehmerliste(a))));
+}
+
+// Die Lösung erscheint erst auf Knopfdruck, denn manchmal zeigt der Beamer den Bildschirm der Lehrkraft.
+let zeigeVorab = false;
+function loesungVorab(a) {
+  if (!a.vorab) return false;
+  return el("div", { class: "vorab" },
+    el("button", { class: "klein", "aria-pressed": String(zeigeVorab), onclick: () => { zeigeVorab = !zeigeVorab; zeichnen(); } }, zeigeVorab ? "Lösung verbergen" : "Lösung nur hier zeigen"),
+    zeigeVorab && el("strong", { class: "haken" }, "✓ " + a.vorab));
+}
+
+// ---------- Rechte Spalte: Wer ist dabei, wer fehlt noch? ----------
+
+function entfernen(t, klasse, text) {
+  const an = sicher === "weg" + t.id;
+  return el("button", { class: an ? "sicher " + klasse : klasse, "aria-label": an ? null : t.name + (t.verbunden ? "" : ", nicht verbunden,") + " entfernen", onclick: () => {
+    if (an) { sicher = ""; return tun("entfernen", { id: t.id }); }
+    sicher = "weg" + t.id; zeichnen();
+  } }, an ? t.name + " wirklich entfernen?" : text);
+}
+
+function teilnehmerliste(a) {
+  const alle = a.teilnehmer || [];
+  const leute = (liste, klasse, davor) => el("ul", { class: "leute" }, liste.map((t) =>
+    el("li", {}, entfernen(t, klasse + (t.verbunden ? "" : " weg-da"), davor + t.name))));
+  const hinweis = alle.length > 0 && el("p", { class: "leise" }, "Tippe auf einen Namen, um ihn zu entfernen." + (alle.some((t) => !t.verbunden) ? " Kursiv: gerade nicht verbunden." : ""));
+  if (a.phase === "frage") {
+    const offen = alle.filter((t) => !t.geantwortet), fertig = alle.filter((t) => t.geantwortet);
+    return [el("p", { class: "anteil" }, el("strong", {}, a.geantwortet), "von " + a.anzahl + " haben geantwortet"),
+      offen.length > 0 && [el("h2", {}, "Es fehlen noch"), leute(offen, "fehlt", "")],
+      fertig.length > 0 && [el("h2", {}, "Fertig"), leute(fertig, "", "✓ ")], hinweis].flat();
+  }
+  const ueberschrift = el("h2", {}, mehrzahl(a.anzahl, "Teilnehmer", "Teilnehmer"));
+  if (!alle.some((t) => t.eingabe)) return [ueberschrift, leute(alle, "", ""), hinweis];
+  return [ueberschrift, el("ul", { class: "liste schmal" }, alle.map((t) => el("li", {},
+    el("span", {}, t.name, !t.verbunden && el("span", { class: "leise" }, " · nicht verbunden")),
+    el("span", { class: "rechts" }, t.eingabe ? el("span", { class: t.warRichtig ? "haken" : "" }, (t.warRichtig ? "✓ " : "") + t.eingabe)
+      : el("span", { class: "leise" }, "keine Antwort"),
+      t.eingabe && !t.warRichtig && a.frage.typ === "text" && el("button", {
+        class: "klein", "aria-label": "Antwort von " + t.name + " gelten lassen",
+        onclick: () => tun("gelten", { id: t.id, stand: a.stand }),
+      }, "Gelten lassen")))))];
 }

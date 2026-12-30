@@ -116,6 +116,14 @@ func TestGanzeRunde(t *testing.T) {
 			t.Errorf("%s verrät die Lösung oder steht falsch: %s", pfad, roh)
 		}
 	}
+	if v, _ := lehrer.live("/api/lehrkraft/live", jede); v.Vorab != "C Canberra" {
+		t.Errorf("Die Lehrkraft sieht die Lösung vorab: %q", v.Vorab)
+	}
+	for pfad, g := range map[string]*geraet{"/api/schueler/live": anna, "/api/beamer/live": ben} {
+		if _, roh := g.live(pfad, jede); strings.Contains(roh, `"vorab"`) {
+			t.Errorf("%s verrät die Lösung: %s", pfad, roh)
+		}
+	}
 	anna.soll(200, "/api/schueler/antwort", `{"frage":0,"wahl":[1]}`)
 	anna.soll(200, "/api/schueler/antwort", `{"frage":0,"wahl":[2]}`) // umentschieden
 	ben.soll(200, "/api/schueler/antwort", `{"frage":0,"wahl":[0]}`)
