@@ -1,8 +1,28 @@
 # Klassenquiz
 
-**Fragen stellen, die Klasse antwortet im Browser.** Ein Rechner startet das Programm, die Schülerinnen und Schüler machen mit iPad oder Schul-PC im selben Netz mit. Auf ihren Geräten wird nichts installiert, niemand braucht ein Konto.
+**Fragen stellen, die Klasse antwortet im Browser.** Ein Rechner startet das Programm, die Schülerinnen und Schüler machen mit iPad oder Schul-PC im selben Netz mit. Auf ihren Geräten wird nichts installiert, niemand braucht ein Konto. Alles läuft lokal, ohne Cloud.
 
-Stand: Prototyp mit Multiple Choice (eine oder mehrere richtige Antworten), Wahr/Falsch, Schätzfragen, Bilderrätseln und eingetippten Antworten. Fragen gibt die Lehrkraft direkt auf der Website ein.
+![Siegerehrung auf dem Beamer: ein Treppchen mit Platz 1, 2 und 3, darüber die Spitznamen, darin die Punkte](docs/bilder/siegerehrung.png)
+
+- **Fünf Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen
+- **Frageneditor** im Browser, dazu zwei Beispiel-Quizze zum Ausprobieren
+- **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
+- **Datensparsam:** Spitznamen genügen, Namen und Antworten werden nicht gespeichert
+- Läuft unter **Windows, macOS, Linux und auf dem Raspberry Pi**, allein oder mit der [Schulapp-Zentrale](#mit-der-schulapp-zentrale)
+
+| So sieht es die Klasse | So entsteht eine Frage |
+| --- | --- |
+| <img src="docs/bilder/schueler.png" width="380" alt="Gerät eines Kindes: Bilderrätsel mit einer Flagge, darunter vier farbige Antworten zum Antippen"> | <img src="docs/bilder/editor.png" width="380" alt="Frageneditor: dieselbe Frage mit Bild, Art der Antwort und vier Antwortfeldern, bei der richtigen ist ein Haken gesetzt"> |
+
+## Inhalt
+
+1. [Starten](#starten)
+2. [Mit der Schulapp-Zentrale](#mit-der-schulapp-zentrale)
+3. [Ablauf im Unterricht](#ablauf-im-unterricht)
+4. [Eigene Quizze](#eigene-quizze)
+5. [Optionen](#optionen)
+6. [Entwickeln](#entwickeln)
+7. [Lizenz](#lizenz)
 
 ## Starten
 
@@ -22,6 +42,16 @@ Von Hand gestartet öffnet es die Seite der Lehrkraft im Browser und meldet sie 
 - **macOS** blockiert den ersten Start. Danach unter Systemeinstellungen → Datenschutz & Sicherheit auf „Dennoch öffnen“ klicken.
 - **Linux:** im Terminal starten, z. B. mit `./klassenquiz-linux-amd64`.
 
+## Mit der Schulapp-Zentrale
+
+Die [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp-control-center) installiert, startet und aktualisiert das Quiz, auch auf dem Raspberry Pi:
+
+1. In der Verwaltung **＋ App hinzufügen** und **Von GitHub** wählen.
+2. `https://github.com/Obi-Wahn/klassenquiz` einfügen. Die Zentrale erkennt Port und Seiten selbst und holt das passende Programm aus dem neuesten Release.
+3. **Hinzufügen und installieren**, danach auf der Karte **Starten**.
+
+Die PIN der Lehrkraft steht auf der Karte unter **Lehrer-PIN**. Dort lässt sie sich auch zurücksetzen. Neue Versionen holt **Aktualisieren**, die eigenen Quizze bleiben dabei erhalten.
+
 ## Ablauf im Unterricht
 
 1. Auf der Seite der Lehrkraft ein Quiz **starten** und die **Beamer-Ansicht** öffnen (am besten in einem eigenen Fenster auf dem Beamer).
@@ -32,6 +62,8 @@ Von Hand gestartet öffnet es die Seite der Lehrkraft im Browser und meldet sie 
 **Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Tempo zählt nicht. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
 
 Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen eigenen Platz auf seinem Gerät. Die Tabelle am Ende zeigt alle Namen.
+
+<img src="docs/bilder/zwischenstand.png" width="70%" alt="Zwischenstand auf dem Beamer: die ersten fünf mit Platz, Spitzname und Punkten, darunter der Hinweis „Deinen Platz siehst du auf deinem Gerät.“">
 
 Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse löschen** oder beim Beenden des Programms sind sie weg.
 
@@ -95,11 +127,14 @@ Lösung: Tour Eiffel
 | `-pin-stdin` | eigene PIN über die Standardeingabe setzen |
 | `-pin-status` | zeigen, ob eine PIN gesetzt ist |
 | `-json` | Ausgabe der PIN-Befehle als JSON |
-
-Die Optionen passen zur [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp-control-center): Sie kann das Programm aus einem Release installieren, starten und seine PIN verwalten. Dafür muss dieses Repository öffentlich sein.
+| `-version` | Version zeigen und beenden |
 
 ## Entwickeln
 
 Go ab 1.25. `go test ./...` prüft alles, `go run . -daten daten` startet, `./bauen.sh` baut die Programme und Pakete für alle Systeme nach `dist/` (braucht `zip`).
 
 **Neue Version veröffentlichen:** auf GitHub ein [neues Release](https://github.com/Obi-Wahn/klassenquiz/releases/new) mit einer Versionsnummer wie `v0.2.0` anlegen und veröffentlichen. GitHub testet, baut die Pakete und hängt sie nach ein paar Minuten an das Release. Schlägt etwas fehl, lassen sie sich unter [Actions → Pakete](https://github.com/Obi-Wahn/klassenquiz/actions/workflows/pakete.yml) mit **Run workflow** nachreichen.
+
+## Lizenz
+
+[MIT-Lizenz](LICENSE): Das Klassenquiz darf frei genutzt, verändert und weitergegeben werden, solange der Lizenztext dabeibleibt. Die QR-Codes erzeugt [rsc.io/qr](https://github.com/rsc/qr) (BSD-Lizenz).

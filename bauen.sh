@@ -12,10 +12,10 @@ for ziel in linux/amd64 linux/arm64 windows/amd64 darwin/arm64 darwin/amd64; do
 done
 
 # Pakete für das Release: Im ZIP bleiben die Programme unter Mac und Linux ausführbar
-cp README.md dist/
+cp -r README.md LICENSE docs dist/
 cd dist
-zip -q Klassenquiz-Windows.zip README.md klassenquiz-windows-*
-zip -q Klassenquiz-Mac.zip README.md klassenquiz-darwin-*
-zip -q Klassenquiz-Linux-und-Raspi.zip README.md klassenquiz-linux-*
-rm README.md
+zip -qr Klassenquiz-Windows.zip README.md LICENSE docs klassenquiz-windows-*
+zip -qr Klassenquiz-Mac.zip README.md LICENSE docs klassenquiz-darwin-*
+zip -qr Klassenquiz-Linux-und-Raspi.zip README.md LICENSE docs klassenquiz-linux-*
+rm -r README.md LICENSE docs
 ls -l
