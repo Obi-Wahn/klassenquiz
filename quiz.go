@@ -153,6 +153,9 @@ func dateinameGueltig(name string) bool {
 //
 // „Zeit:“ geht auch bei einer einzelnen Frage, dort auch „Zeit: ohne“.
 // „+“ steht vor richtigen, „-“ vor falschen Antworten. Zeilen mit „#“ sind Notizen.
+//
+// Kürzer geht es auch, siehe text.go: „Frage:“ darf nach einer Leerzeile fehlen, „Paar:“ immer,
+// und „Schätzen: 330 m ± 20“ nennt Einheit und Toleranz gleich mit.
 func quizLesen(roh []byte) (*Quiz, error) { return fragenLesen(roh, false) }
 
 // fragenLesen erlaubt im Fragenpool zusätzlich „Fach:“, „Klasse:“ und „Thema:“ unter jeder Frage.
@@ -165,6 +168,7 @@ func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 	var frage *Frage
 	var notizen []string
 	anfang := 0
+	nachLeerzeile := true // steht vor dieser Zeile eine Leerzeile? Notizen dazwischen zählen nicht
 	abschliessen := func() error {
 		if frage == nil {
 			return nil
@@ -183,12 +187,16 @@ func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 		}
 		zeile = strings.TrimSpace(zeile)
 		if zeile == "" {
+			nachLeerzeile = true
 			continue
 		}
 		if zeile[0] == '#' {
 			notizen = append(notizen, zeile)
 			continue
 		}
+		neuerBlock := nachLeerzeile
+		nachLeerzeile = false
+		zeile = strichAngleichen(zeile)
 		schluessel, wert, nummer := strings.ToLower(zeile), "", ""
 		if zeile[0] == '+' || zeile[0] == '-' {
 			schluessel, wert = zeile[:1], strings.TrimSpace(zeile[1:])
@@ -196,6 +204,11 @@ func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 			schluessel, wert, nummer = "nummer", m[2], m[1]
 		} else if vorn, hinten, ok := strings.Cut(zeile, ":"); ok {
 			schluessel, wert = strings.ToLower(strings.TrimSpace(vorn))+":", strings.TrimSpace(hinten)
+		}
+		if text, ok := frageOhneSchluessel(frage, zeile, schluessel, wert, nummer, neuerBlock); ok {
+			schluessel, wert = "frage:", text
+		} else if _, _, paar := paarTeilen(zeile); paar && frage != nil && !bekannteZeile(schluessel) && (frage.Typ == "" || frage.Typ == typZuordnen) {
+			schluessel, wert = "paar:", zeile
 		}
 		switch schluessel {
 		case "titel:":
@@ -282,11 +295,17 @@ func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 			if frage.Typ != "" {
 				return nil, schonAntworten
 			}
-			zahl, err := zahlLesen(wert)
+			zahl, toleranz, einheit, err := schaetzungLesen(wert)
 			if err != nil {
 				return nil, fehler("%w", err)
 			}
 			frage.Typ, frage.Zahl = typSchaetzen, zahl
+			if toleranz != nil {
+				frage.Toleranz = toleranz
+			}
+			if einheit != "" {
+				frage.Einheit = einheit
+			}
 		case "toleranz:":
 			zahl, err := zahlLesen(wert)
 			if err != nil {
@@ -359,7 +378,7 @@ func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 			}
 			frage.Aufdecken = n
 		default:
-			return nil, fehler("Antworten beginnen mit + (richtig) oder - (falsch)")
+			return nil, fehler("Antworten beginnen mit + (richtig) oder - (falsch), vor einer neuen Frage steht eine Leerzeile")
 		}
 	}
 	if frage != nil {
@@ -369,7 +388,8 @@ func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 		return nil, err
 	}
 	if len(q.Fragen) == 0 {
-		return nil, errors.New("in der Datei steht noch keine Frage")
+		q.Notizen = append(q.Notizen, notizen...)
+		return q, errKeineFrage
 	}
 	return q, nil
 }

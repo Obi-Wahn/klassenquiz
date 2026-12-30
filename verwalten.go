@@ -102,7 +102,7 @@ func (s *Server) quizWeitergeben(w http.ResponseWriter, r *http.Request) {
 		err = paket.Close()
 	}
 	if err != nil {
-		ablehnen(w, http.StatusInternalServerError, "Die Datei zum Weitergeben ließ sich nicht erstellen: "+err.Error())
+		ablehnen(w, http.StatusInternalServerError, "Die Datei zum Exportieren ließ sich nicht erstellen: "+err.Error())
 		return
 	}
 	name := strings.TrimSuffix(e.Datei, filepath.Ext(e.Datei)) + austauschEndung
@@ -112,7 +112,7 @@ func (s *Server) quizWeitergeben(w http.ResponseWriter, r *http.Request) {
 	w.Write(puffer.Bytes())
 }
 
-var errKeineAustauschdatei = errors.New("Das ist keine Quiz-Datei. Möglich sind Dateien mit der Endung " + austauschEndung + " oder .txt.")
+var errKeineAustauschdatei = errors.New("Das ist keine Quiz-Datei. Möglich sind Dateien mit der Endung " + austauschEndung + " oder .txt. Aus Word am besten den Text kopieren und unter „Als Text schreiben“ einfügen.")
 
 // auspacken liest eine Austauschdatei oder eine einzelne Textdatei. dateien enthält Bilder und Töne
 // mit Ordner im Namen und ist nil bei einer Textdatei.
@@ -198,7 +198,7 @@ func (s *Server) quizUebernehmen(w http.ResponseWriter, r *http.Request) {
 				if _, _, err := d.lesen(*d.name); dateien == nil && err == nil {
 					continue // Textdatei, deren Bild oder Ton schon hier liegt
 				}
-				ablehnen(w, http.StatusUnprocessableEntity, fmt.Sprintf("Zu Frage %d fehlt %s „%s“. Am besten die Datei über „Weitergeben“ erstellen lassen, dann ist alles dabei.", i+1, d.was, *d.name))
+				ablehnen(w, http.StatusUnprocessableEntity, fmt.Sprintf("Zu Frage %d fehlt %s „%s“. Am besten die Datei mit „Exportieren“ erstellen lassen, dann ist alles dabei.", i+1, d.was, *d.name))
 				return
 			}
 			endung := d.endung(inhalt)

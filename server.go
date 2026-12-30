@@ -73,7 +73,7 @@ func (s *Server) routen() http.Handler {
 		"/web/fragen.js": "fragen.js", "/web/fragenfelder.js": "fragenfelder.js",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
 		"/web/fragearten.js": "fragearten.js", "/web/artenfelder.js": "artenfelder.js", "/web/fragearten.css": "fragearten.css",
-		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/uhr.js": "uhr.js", "/web/symbol.svg": "symbol.svg",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/textansicht.js": "textansicht.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/uhr.js": "uhr.js", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
@@ -103,6 +103,8 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("GET /api/lehrkraft/auswertung.csv", s.nurLehrkraft(s.auswertungLaden))
 	mux.HandleFunc("GET /api/lehrkraft/quiz", s.nurLehrkraft(s.quizLaden))
 	mux.HandleFunc("POST /api/lehrkraft/speichern", s.nurLehrkraft(s.quizSpeichern))
+	mux.HandleFunc("POST /api/lehrkraft/als-text", s.nurLehrkraft(s.alsText))
+	mux.HandleFunc("POST /api/lehrkraft/aus-text", s.nurLehrkraft(s.ausText))
 	mux.HandleFunc("POST /api/lehrkraft/loeschen", s.nurLehrkraft(s.quizLoeschen))
 	mux.HandleFunc("POST /api/lehrkraft/kopieren", s.nurLehrkraft(s.quizKopieren))
 	mux.HandleFunc("GET /api/lehrkraft/weitergeben", s.nurLehrkraft(s.quizWeitergeben))
@@ -129,7 +131,7 @@ func (s *Server) routen() http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		grenze := int64(4096)
 		switch r.URL.Path {
-		case "/api/lehrkraft/speichern":
+		case "/api/lehrkraft/speichern", "/api/lehrkraft/als-text", "/api/lehrkraft/aus-text":
 			grenze = maxQuizGroesse
 		case "/api/lehrkraft/bild":
 			grenze = maxBildGroesse
