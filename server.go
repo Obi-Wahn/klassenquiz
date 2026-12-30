@@ -61,7 +61,7 @@ func (s *Server) routen() http.Handler {
 	for pfad, datei := range map[string]string{
 		"/schueler": "schueler.html", "/lehrkraft": "lehrkraft.html", "/lehrkraft/editor": "editor.html", "/beamer": "beamer.html",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
-		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/symbol.svg": "symbol.svg",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/ueben.js": "ueben.js", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
@@ -73,6 +73,7 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("GET /api/schueler/live", s.schuelerLive)
 	mux.HandleFunc("POST /api/schueler/beitreten", s.beitreten)
 	mux.HandleFunc("POST /api/schueler/antwort", s.antwort)
+	mux.HandleFunc("POST /api/schueler/ueben", s.ueben)
 	mux.HandleFunc("GET /api/bild/{name}", s.bildDerFrage)
 	mux.HandleFunc("GET /api/beamer/live", s.beamerLive)
 	mux.HandleFunc("GET /api/lehrkraft/live", s.lehrkraftLive)
@@ -296,7 +297,7 @@ func (s *Server) schuelerLive(w http.ResponseWriter, r *http.Request) {
 	s.live(w, r, func() ansicht {
 		if s.spiel != nil {
 			if t := s.spiel.nachToken(token); t != nil {
-				return s.spiel.schuelerAnsicht(t)
+				return s.spiel.seite(t)
 			}
 		}
 		return ansicht{Phase: "beitreten"}
@@ -385,7 +386,7 @@ func (s *Server) antwort(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusForbidden, "Du bist nicht mehr im Quiz. Tritt bitte neu bei.")
 		return
 	}
-	if err := s.spiel.antworten(t, ein.Frage, ein.Wahl, ein.Text); err != nil {
+	if err := s.spiel.antwortVon(t, ein.Frage, ein.Wahl, ein.Text); err != nil {
 		ablehnen(w, http.StatusConflict, err.Error())
 		return
 	}
