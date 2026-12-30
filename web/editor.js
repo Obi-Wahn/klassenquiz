@@ -5,7 +5,8 @@ const arten = {
   auswahl: "Vier Antworten", "wahr-falsch": "Wahr oder falsch", schaetzen: "Schätzfrage",
   bild: "Bilderrätsel", text: "Antwort eintippen",
 };
-let quiz = { datei: new URLSearchParams(location.search).get("datei") || "", stand: "", titel: "", notizen: [], fragen: [] };
+const adresse = new URLSearchParams(location.search);
+let quiz = { datei: adresse.get("datei") || "", stand: "", titel: "", fach: adresse.get("fach") || "", klasse: adresse.get("klasse") || "", notizen: [], fragen: [] };
 let naechsteId = 1;
 let geaendert = false;
 let laeuft = 0;     // laufende Bild-Uploads
@@ -214,7 +215,7 @@ async function speichern() {
   try {
     const antwort = await fetch("/api/lehrkraft/speichern", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ datei: quiz.datei, stand: quiz.stand, titel: quiz.titel, notizen: quiz.notizen, fragen: abgeschickt.map(zumServer) }),
+      body: JSON.stringify({ datei: quiz.datei, stand: quiz.stand, titel: quiz.titel, fach: quiz.fach, klasse: quiz.klasse, notizen: quiz.notizen, fragen: abgeschickt.map(zumServer) }),
     }).catch(() => { throw new Error("Keine Verbindung zum Quiz-Programm. Es ist noch nichts gespeichert."); });
     const inhalt = await antwort.json().catch(() => ({}));
     if (antwort.status === 401) throw neuAnmelden();
@@ -257,12 +258,20 @@ function loeschknopf(frage) {
   }, frage ? "Wirklich das ganze Quiz löschen?" : "Quiz löschen")]));
 }
 
+// Vorschläge beim Tippen, damit nicht „Mathe“ und „Mathematik“ nebeneinander entstehen
+let bekannt = {};
+const vorschlaege = (id) => el("datalist", { id }, (bekannt[id] || []).map((w) => el("option", { value: w })));
+
 function aufbauen() {
   titel.value = quiz.titel;
   zeigen(
     el("header", { class: "kopf" }, el("a", { href: "/lehrkraft", class: "knopf klein" }, "← Zur Quiz-Auswahl"), loeschen),
     el("h1", {}, quiz.datei ? "Quiz bearbeiten" : "Neues Quiz"),
     el("label", { for: "titel", class: "feld" }, "Titel"), titel,
+    el("div", { class: "zahlen gleich" },
+      el("div", {}, el("label", { for: "fach", class: "feld" }, "Fach (freiwillig)"), eingabe(quiz, "fach", "fach", { list: "faecher", maxlength: 40 })),
+      el("div", {}, el("label", { for: "klasse", class: "feld" }, "Klasse (freiwillig)"), eingabe(quiz, "klasse", "klasse", { list: "klassen", maxlength: 60, placeholder: "z. B. 7 oder 7a, 7b" }))),
+    vorschlaege("faecher"), vorschlaege("klassen"),
     liste,
     el("h2", {}, "Frage hinzufügen"),
     el("div", { class: "aktionen" }, Object.entries(arten).map(([art, name]) => el("button", {
@@ -278,6 +287,7 @@ function aufbauen() {
 }
 
 (async () => {
+  bekannt = await fetch("/api/lehrkraft/faecher").then((a) => (a.ok ? a.json() : {})).catch(() => ({}));
   if (quiz.datei) {
     const antwort = await fetch("/api/lehrkraft/quiz?datei=" + encodeURIComponent(quiz.datei)).catch(() => null);
     const inhalt = antwort ? await antwort.json().catch(() => ({})) : {};

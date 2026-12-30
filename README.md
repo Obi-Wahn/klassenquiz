@@ -87,12 +87,20 @@ Auf der Seite der Lehrkraft **Neues Quiz erstellen** oder bei einem vorhandenen 
 
 Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Aufnahmeort und Kameradaten fallen dabei weg. Hat sich bei einer eingetippten Antwort jemand nur vertippt, zählt sie bei der Auflösung mit **Gelten lassen** doch, auch für alle mit derselben Schreibweise.
 
+### Ordnen, kopieren, weitergeben
+
+- **Fach und Klasse** lassen sich im Editor eintragen, mehrere Klassen mit Komma (`7a, 7b`). Die Quiz-Auswahl ist dann nach Fächern geordnet und lässt sich nach Fach und Klasse filtern.
+- **Kopieren** legt eine Kopie an und öffnet sie im Editor, zum Beispiel für eine leichtere Fassung.
+- **Weitergeben** lädt ein Quiz samt Bildern als eine Datei (`.klassenquiz`) herunter. Kollegen holen sie mit **Quiz-Datei übernehmen** in ihre Liste. Dort gehen auch einzelne Textdateien.
+
 ### Als Textdatei
 
 Jedes Quiz ist eine Textdatei (`.txt`, UTF-8) im Ordner `daten/quizze` neben dem Programm, Bilder liegen in `daten/quizze/bilder`. So lassen sich Quizze weitergeben oder von Hand schreiben:
 
 ```
 Titel: Frankreich
+Fach: Erdkunde
+Klasse: 6, 7
 
 Frage: Wie heißt die Hauptstadt?
 + Paris
@@ -113,7 +121,7 @@ Lösung: Eiffelturm
 Lösung: Tour Eiffel
 ```
 
-`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
+`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. `Fach:` und `Klasse:` stehen vor der ersten Frage und sind freiwillig. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
 
 ## Optionen
 

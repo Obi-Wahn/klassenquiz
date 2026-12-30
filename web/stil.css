@@ -131,3 +131,15 @@ input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-of
 @media (min-width: 60rem) { .beamer .rangliste.lang { columns: 2; column-gap: 1em; } }
 @media (min-width: 90rem) { .beamer .rangliste.lang { columns: 3; column-gap: 1em; } }
 .bildknoepfe label { margin: 0; }
+
+/* Quiz-Auswahl */
+.nebenbei { display: flex; gap: 1.1rem; margin-top: .1rem; }
+.textknopf { min-height: 2.2rem; padding: .3rem 0; border: 0; background: none; font: inherit; font-size: .9rem; font-weight: 600; color: #1f5fbf; text-decoration: underline; cursor: pointer; }
+.dateiwahl { position: relative; }
+.dateiwahl label { margin: 0; }
+.filter { display: flex; flex-wrap: wrap; gap: 1rem; }
+.filter > div { flex: 1 1 12rem; }
+.filter label { display: block; margin: 0 0 .3rem; }
+.filter select { font: inherit; width: 100%; min-height: 2.75rem; padding: .3rem .6rem; border: 2px solid var(--rand); border-radius: .5rem; background: #fff; color: inherit; }
+.zahlen.gleich { grid-template-columns: 1fr 1fr; }
+.liste li > :first-child { min-width: 0; overflow-wrap: anywhere; }

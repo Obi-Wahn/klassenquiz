@@ -86,6 +86,10 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("GET /api/lehrkraft/quiz", s.nurLehrkraft(s.quizLaden))
 	mux.HandleFunc("POST /api/lehrkraft/speichern", s.nurLehrkraft(s.quizSpeichern))
 	mux.HandleFunc("POST /api/lehrkraft/loeschen", s.nurLehrkraft(s.quizLoeschen))
+	mux.HandleFunc("POST /api/lehrkraft/kopieren", s.nurLehrkraft(s.quizKopieren))
+	mux.HandleFunc("GET /api/lehrkraft/weitergeben", s.nurLehrkraft(s.quizWeitergeben))
+	mux.HandleFunc("POST /api/lehrkraft/uebernehmen", s.nurLehrkraft(s.quizUebernehmen))
+	mux.HandleFunc("GET /api/lehrkraft/faecher", s.nurLehrkraft(s.faecher))
 	mux.HandleFunc("GET /api/lehrkraft/bild", s.nurLehrkraft(s.bildVorschau))
 	mux.HandleFunc("POST /api/lehrkraft/bild", s.nurLehrkraft(s.bildHochladen))
 
@@ -102,6 +106,8 @@ func (s *Server) routen() http.Handler {
 			grenze = maxQuizGroesse
 		case "/api/lehrkraft/bild":
 			grenze = maxBildGroesse
+		case "/api/lehrkraft/uebernehmen":
+			grenze = maxAustausch
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, grenze)
 		geschuetzt.ServeHTTP(w, r)
