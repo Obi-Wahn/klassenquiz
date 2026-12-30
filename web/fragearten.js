@@ -67,6 +67,13 @@ function ordnenAntwort(f, auswahl, neu) {
   return f.typ === "zuordnen" ? zuordnenAntwort(f, auswahl, neu) : reihenfolgeAntwort(f, auswahl, neu);
 }
 
+// Offene Stellen gehen als -1 zum Server
+const ordnenWahl = (f, auswahl) => f.antworten.map((_, i) => (auswahl[i] === undefined ? -1 : auswahl[i]));
+function ordnenVomServer(f, wahl) {
+  const liste = (wahl || []).map((w) => (w < 0 ? undefined : w));
+  return f.typ === "reihenfolge" ? liste.filter((w) => w !== undefined) : liste;
+}
+
 const ordnenFertig = (f, auswahl) => f.antworten.every((_, i) => auswahl.includes(i));
 
 function reihenfolgeAntwort(f, auswahl, neu) {
@@ -82,7 +89,7 @@ function reihenfolgeAntwort(f, auswahl, neu) {
       }
       neu();
     },
-  }, el("span", { class: "marke" }, stelle || ""), el("span", { class: "text" }, f.antworten[i]), stelle && el("span", { class: "weg" }, "✕"));
+  }, el("span", { class: "marke" }, stelle || buchstabe(i)), el("span", { class: "text" }, f.antworten[i]), stelle && el("span", { class: "weg" }, "✕"));
   return el("div", {},
     auswahl.length > 0 && el("div", { class: "antworten" }, auswahl.map((i, n) => knopf(i, n + 1))),
     auswahl.length > 0 && rest.length > 0 && el("p", { class: "leise" }, "Was kommt als Nächstes?"),
@@ -121,7 +128,7 @@ function zuordnenAntwort(f, auswahl, neu) {
 function ordnenAufloesung(f, meine) {
   const zuordnen = f.typ === "zuordnen";
   return el("ol", { class: "antworten folge" }, f.folge.map((text, i) => {
-    const eigen = meine.length ? f.antworten[meine[i]] : null;
+    const eigen = f.antworten[meine[i]] || null;
     const gut = eigen === text;
     return el("li", { class: "antwort farbe" + i + (gut ? " richtig" : " falsch") },
       !zuordnen && el("span", { class: "marke" }, i + 1),

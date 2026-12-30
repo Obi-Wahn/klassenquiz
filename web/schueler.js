@@ -9,7 +9,7 @@ const live = verbinden("/api/schueler/live", (a) => {
   // Neue Frage: alte Auswahl vergessen
   const kennung = a.frage ? a.phase + a.frage.nr + a.frage.text : "";
   const neu = kennung !== auswahlFrage;
-  if (neu) { auswahl = (a.wahl || []).slice(); entwurf = a.eingabe || ""; auswahlFrage = kennung; aktivesPaar = 0; }
+  if (neu) { auswahl = a.frage && zumOrdnen(a.frage) ? ordnenVomServer(a.frage, a.wahl) : (a.wahl || []).slice(); entwurf = a.eingabe || ""; auswahlFrage = kennung; aktivesPaar = 0; }
   // Nur ein Teil mehr vom Bild: nicht neu zeichnen, sonst schließt sich beim Tippen die Tastatur
   const rest = JSON.stringify(a, (k, v) => (["bild", "aufgedeckt", "angehalten"].includes(k) ? undefined : v));
   const nurBild = !neu && rest === ohneBild && a.frage;
@@ -19,6 +19,11 @@ const live = verbinden("/api/schueler/live", (a) => {
   zeichnen();
   const feld = document.getElementById("eingabe");
   if (neu && feld) feld.focus();
+  if (neu && a.ueben) {
+    window.scrollTo(0, 0);
+    const weiter = document.getElementById("weiter");
+    if (weiter) weiter.focus({ preventScroll: true });
+  }
 });
 
 function zeichnen(fehler) {
@@ -28,9 +33,11 @@ function zeichnen(fehler) {
     case "warten":
       return zeigen(kopf(a), el("section", { class: "mitte" },
         el("h1", {}, "Du bist dabei!"),
-        el("p", {}, "Gleich geht es los. Schau nach vorne.")));
+        el("p", {}, "Gleich geht es los. Schau nach vorne."),
+        a.tempoMax && el("p", { class: "leise" }, tempoHinweis(a))));
     case "frage": return frage(a, fehler);
-    case "aufloesung": return aufloesung(a);
+    case "aufloesung": return aufloesung(a, fehler);
+    case "uebungsende": return uebungsende(a, fehler);
     case "zwischenstand":
       return zeigen(kopf(a), el("section", { class: "mitte" },
         el("h1", {}, "Zwischenstand"), meinPlatz(a.ich)));
@@ -40,15 +47,20 @@ function zeichnen(fehler) {
     case "ende":
       return zeigen(kopf(a), el("section", { class: "mitte" },
         el("h1", {}, "Geschafft!"), meinPlatz(a.ich),
-        el("p", {}, a.ich.richtig + " von " + a.fragen + " richtig")));
+        el("p", {}, a.ich.richtig + " von " + a.fragen + " richtig"),
+        uebenAnbieten(a, fehler)));
   }
 }
 
 function kopf(a) {
-  return el("header", { class: "kopf" }, el("span", {}, a.titel), el("strong", {}, a.name));
+  return el("header", { class: "kopf" }, el("span", {}, a.titel), el("strong", {}, a.name),
+    a.ueben && a.frage && el("button", { class: "klein", onclick: uebe("schluss") }, "Üben beenden"));
 }
 
 function beitreten() {
+  // Nur der Hinweis hat sich geändert: Schon Getipptes bleibt stehen
+  const schonDa = document.getElementById("einreichen");
+  if (schonDa) { schonDa.hidden = !ansicht.einreichen; return; }
   const code = new URLSearchParams(location.search).get("code") || "";
   const meldung = el("p", { class: "fehler", role: "alert" });
   const feldCode = el("input", { id: "code", inputmode: "numeric", autocomplete: "off", maxlength: 6, required: true, value: code });
@@ -71,7 +83,9 @@ function beitreten() {
     el("h1", {}, "Mitmachen beim Quiz"),
     el("label", { for: "code" }, "Code vom Beamer"), feldCode,
     el("label", { for: "name" }, "Dein Spitzname"), feldName,
-    meldung, knopf));
+    meldung, knopf),
+    el("p", { id: "einreichen", class: "zentriert", hidden: !ansicht.einreichen },
+      el("a", { class: "knopf", href: "/schueler/frage" }, "Eigene Frage einreichen")));
   (code ? feldName : feldCode).focus();
 }
 
@@ -89,13 +103,13 @@ function tippen(a, fehler) {
   });
   pruefen();
   zeigen(kopf(a),
-    el("p", { class: "zaehler" }, "Frage " + (f.nr + 1) + " von " + f.von),
+    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
     el("form", { class: "tippen", onsubmit: (e) => { e.preventDefault(); if (!knopf.disabled) abschicken(f.nr, [], entwurf); } },
       el("div", { class: "eingabe" }, feld, f.einheit && el("span", {}, f.einheit)), knopf),
     fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
       : el("p", { class: "status", role: "status" }, gesendet
-        ? "Angekommen: " + gesendet + (f.einheit ? " " + f.einheit : "") + ". Du kannst deine Antwort noch ändern."
+        ? "Angekommen: " + gesendet + (f.einheit ? " " + f.einheit : "") + ". Du kannst deine Antwort noch ändern." + letzteZaehlt(a)
         : aufgabe(f)));
 }
 
@@ -103,15 +117,15 @@ function ordnen(a, fehler) {
   const f = a.frage;
   const gesendet = a.wahl || [];
   const fertig = ordnenFertig(f, auswahl);
-  const angekommen = gesendet.length > 0 && gesendet.join() === auswahl.join();
+  const angekommen = gesendet.length > 0 && gesendet.join() === ordnenWahl(f, auswahl).join();
   zeigen(kopf(a),
-    el("p", { class: "zaehler" }, "Frage " + (f.nr + 1) + " von " + f.von),
+    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
     ordnenAntwort(f, auswahl, () => zeichnen()),
-    el("button", { class: "haupt", disabled: !fertig || angekommen, onclick: () => abschicken(f.nr, auswahl) },
+    el("button", { class: "haupt", disabled: !fertig || angekommen, onclick: () => abschicken(f.nr, ordnenWahl(f, auswahl)) },
       gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
     fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
-      : el("p", { class: "status", role: "status" }, angekommen ? "Antwort ist angekommen. Du kannst sie noch ändern: Tippe an, was nicht passt."
+      : el("p", { class: "status", role: "status" }, angekommen ? "Antwort ist angekommen. Du kannst sie noch ändern: Tippe an, was nicht passt." + letzteZaehlt(a)
         : gesendet.length ? "Deine Änderung ist noch nicht abgeschickt." : fertig ? "Passt alles? Dann schick die Antwort ab." : aufgabe(f)));
 }
 
@@ -134,15 +148,32 @@ function frage(a, fehler) {
     },
   }, el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text)));
   let status = mehrere ? "Hier sind mehrere Antworten richtig." : "Tippe auf deine Antwort.";
-  if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern.";
+  if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern." + letzteZaehlt(a);
   zeigen(kopf(a),
-    el("p", { class: "zaehler" }, "Frage " + (f.nr + 1) + " von " + f.von),
+    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
     el("div", { class: "antworten" + (f.typ === "wahr-falsch" ? " zwei" : "") }, knoepfe),
     mehrere && el("button", { class: "haupt", disabled: !auswahl.length || unveraendert, onclick: () => abschicken(f.nr, auswahl) },
       gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
     fehler ? el("p", { class: "fehler", role: "alert" }, fehler) : el("p", { class: "status", role: "status" }, status));
 }
+
+// Für das Tempo zählt die Zeit bis zur letzten Änderung. Bei „am nächsten dran“ zählt Tempo nicht.
+const letzteZaehlt = (a) => (a.tempoMax && !a.frage.amNaechsten ? " Für das Tempo zählt die letzte Änderung." : "");
+
+// Ist die Zeit um, geht auch das noch ab, was gewählt oder getippt, aber nicht abgeschickt ist.
+zeitUm = () => {
+  if (!ansicht || ansicht.phase !== "frage") return;
+  const f = ansicht.frage;
+  if (zumOrdnen(f)) {
+    const wahl = ordnenWahl(f, auswahl); // auch angefangen: Jede richtige Stelle zählt
+    if (wahl.some((w) => w >= 0) && wahl.join() !== (ansicht.wahl || []).join()) abschicken(f.nr, wahl);
+  } else if (zumTippen(f)) {
+    if (entwurf.trim() && entwurf.trim() !== (ansicht.eingabe || "")) abschicken(f.nr, [], entwurf);
+  } else if (f.mehrere && auswahl.length && auswahl.slice().sort().join() !== (ansicht.wahl || []).join()) {
+    abschicken(f.nr, auswahl);
+  }
+};
 
 async function abschicken(nr, wahl, text) {
   try {
@@ -152,17 +183,18 @@ async function abschicken(nr, wahl, text) {
   }
 }
 
-function aufloesung(a) {
+function aufloesung(a, fehler) {
   const f = a.frage, meine = a.wahl || [];
   const dabei = meine.length || a.eingabe;
   const titel = !dabei ? "Keine Antwort abgegeben"
     : f.amNaechsten ? (a.warRichtig ? "Am nächsten dran!" : a.plus ? "Nah dran!" : "Andere waren näher dran")
     : a.warRichtig ? "Richtig!"
-    : a.plus && zumOrdnen(f) ? "Teilweise richtig: " + ordnenStellen(f, meine) + " von " + f.folge.length
+    : zumOrdnen(f) && ordnenStellen(f, meine) ? "Teilweise richtig: " + ordnenStellen(f, meine) + " von " + f.folge.length
     : "Leider falsch";
-  zeigen(kopf(a),
-    el("section", { class: "urteil " + (a.warRichtig || a.plus ? "gut" : "schlecht"), role: "status" }, titel,
-      a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte"))),
+  zeigen(kopf(a), a.ueben && zaehler(a),
+    el("section", { class: "urteil " + (a.warRichtig || a.plus || zumOrdnen(f) && ordnenStellen(f, meine) ? "gut" : "schlecht"), role: "status" }, titel,
+      a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte")),
+      a.plusTempo && el("div", { class: "davon" }, "davon " + a.plusTempo + " für dein Tempo")),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
     zumOrdnen(f) ? ordnenAufloesung(f, meine)
     : zumTippen(f) ? el("div", {}, loesung(f), a.eingabe && el("p", {}, "Deine Antwort: ", el("strong", {}, a.eingabe + (f.einheit ? " " + f.einheit : ""))))
@@ -171,5 +203,6 @@ function aufloesung(a) {
       return el("li", { class: "antwort farbe" + i + (richtig ? " richtig" : " falsch") },
         el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text),
         el("span", { class: "ergebnis" }, richtig && el("span", { class: "haken" }, "✓ richtig"), meine.includes(i) && " deine Antwort"));
-    })));
+    })),
+    uebenWeiter(a, fehler));
 }

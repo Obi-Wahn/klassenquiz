@@ -32,3 +32,5 @@
 }
 .beamer .folge .antwort, .beamer .paare-offen .antwort, .beamer .paare-offen .links li { min-height: 2.4em; font-size: 1.1em; padding-block: .25em; }
 .beamer .antworten.folge, .beamer .paare-offen .antworten, .beamer .paare-offen .links { gap: .4em; }
+.beamer .paare-offen .antwort, .beamer .paare-offen .links li { min-height: 2.7em; }
+.editor fieldset > .klein { margin: .3rem 0 .8rem; }

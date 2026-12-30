@@ -58,12 +58,14 @@ func (s *Server) tonSenden(w http.ResponseWriter, r *http.Request, name string) 
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(roh)) // Safari verlangt Teilabrufe
 }
 
-// tonDerFrage gibt nur den Ton der laufenden Frage heraus.
+// tonDerFrage gibt nur den Ton der laufenden Frage heraus, beim Üben den der eigenen.
 func (s *Server) tonDerFrage(w http.ResponseWriter, r *http.Request) {
 	name := ""
 	s.mu.Lock()
-	if s.spiel != nil && s.spiel.frageAnsicht(false) != nil && r.PathValue("name") == s.spiel.bildname() {
-		name = s.spiel.frage().Ton
+	if s.spiel != nil {
+		if spiel := s.spiel.zuMarke(r.PathValue("name")); spiel != nil {
+			name = spiel.frage().Ton
+		}
 	}
 	s.mu.Unlock()
 	s.tonSenden(w, r, name)

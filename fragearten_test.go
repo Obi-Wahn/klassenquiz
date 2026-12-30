@@ -67,7 +67,7 @@ func TestOrdnenWerten(t *testing.T) {
 		{Typ: typReihenfolge, Text: "A", Antworten: []string{"a", "b", "c", "d"}},
 		{Typ: typZuordnen, Text: "A", Links: []string{"1", "2", "3", "4"}, Antworten: []string{"a", "b", "c", "b"}},
 	} {
-		s := neuesSpiel(&Quiz{Fragen: []Frage{f}})
+		s := neuesSpiel(&Quiz{OhneTempo: true, Fragen: []Frage{f}})
 		kind, _ := s.beitreten("Kind")
 		s.weiter()
 		gezeigt := s.frageAnsicht(false).Antworten
@@ -107,8 +107,18 @@ func TestOrdnenWerten(t *testing.T) {
 		if v := s.frageAnsicht(true); fmt.Sprint(v.Verteilung) != "[0 1 0 1]" || !slices.Equal(v.Folge, f.Antworten) {
 			t.Errorf("%+v", v)
 		}
+		// Die Zeit war um, bevor das Kind fertig war
 		s.phase = phaseFrage
-		for _, wahl := range [][]int{nil, {0, 1, 2}, {0, 1, 2, 2}, {0, 1, 2, 4}, {-1, 0, 1, 2}, {0, 1, 2, 3, 3}} {
+		erste := slices.Index(gezeigt, "a")
+		if err := s.antworten(kind, 0, []int{erste, -1, -1, -1}, ""); err != nil || s.punkte(kind, 0) != 3 || s.hatRichtig(kind, 0) {
+			t.Error("angefangen:", err, s.punkte(kind, 0))
+		}
+		s.phase = phaseAufloesung
+		if w := s.auswertung()[0]; w.Richtig != 0 || !strings.Contains(w.Loesung, "c") {
+			t.Errorf("%+v", w)
+		}
+		s.phase = phaseFrage
+		for _, wahl := range [][]int{nil, {0, 1, 2}, {0, 1, 2, 2}, {0, 1, 2, 4}, {-2, 0, 1, 2}, {-1, -1, -1, -1}, {0, 1, 2, 3, 3}} {
 			if s.antworten(kind, 0, wahl, "") == nil {
 				t.Error("nicht erlaubt:", wahl)
 			}
@@ -202,5 +212,56 @@ func TestTonUndAufdecken(t *testing.T) {
 	lehrer.soll(200, "/api/lehrkraft/loeschen", `{"datei":"quiz-t.txt"}`)
 	if _, err := os.Stat(pfad); err == nil {
 		t.Error("Der Ton ist übrig geblieben")
+	}
+}
+
+func TestNeueArtenWeitergebenUndUeben(t *testing.T) {
+	s, neu := aufbau(t)
+	lehrer, kind := neu(), neu()
+	lehrer.soll(200, "/api/lehrkraft/anmelden", `{"pin":"4711"}`)
+	const datei = "beispiel-ordnen-hoeren-aufdecken.txt"
+	st, paket := lehrer.holen("/api/lehrkraft/weitergeben?datei=" + datei)
+	text, dateien, err := auspacken(paket)
+	if st != 200 || err != nil || len(dateien["toene/beispiel-lied.mp3"]) == 0 || len(dateien["bilder/beispiel-aufdecken.png"]) == 0 {
+		t.Fatal(st, err, string(text))
+	}
+	st, m := lehrer.postLesen("/api/lehrkraft/uebernehmen", string(paket))
+	if st != 200 {
+		t.Fatal(m)
+	}
+	q := s.quizEintrag(fmt.Sprint(m["datei"])).quiz
+	if !hochgeladen.MatchString(q.Fragen[2].Ton) || dateienFehlen(s.quizOrdner, &q.Fragen[2]) != nil {
+		t.Error(q.Fragen[2])
+	}
+
+	lehrer.soll(200, "/api/lehrkraft/start", `{"datei":"`+datei+`"}`)
+	kind.soll(200, "/api/schueler/beitreten", `{"code":"`+s.spiel.Code+`","name":"K"}`)
+	for s.spiel.phase != phaseEnde {
+		lehrer.weiter()
+	}
+	kind.soll(200, "/api/schueler/ueben", `{"was":"alles"}`)
+	for pos := range 4 {
+		v, _ := kind.live("/api/schueler/live", func(a ansicht) bool { return a.Phase == phaseFrage && a.Frage.Nr == pos })
+		switch pos {
+		case 2:
+			if st, _ := kind.holen(v.Frage.Ton); v.Frage.Ton == "" || st != 200 {
+				t.Error("Beim Üben fehlt der Ton")
+			}
+		case 3:
+			if v.Frage.Teile != 0 {
+				t.Error("Beim Üben soll das ganze Bild zu sehen sein")
+			}
+			if st, _ := kind.holen(v.Frage.Bild); st != 200 {
+				t.Error("Beim Üben fehlt das Bild")
+			}
+		}
+		wahl := []string{"[0,1,2,3,4]", "[0,1,2,3]", "[0]", "[]"}[pos]
+		kind.soll(200, "/api/schueler/antwort", fmt.Sprintf(`{"frage":%d,"wahl":%s,"text":"Leuchtturm"}`, pos, wahl))
+		kind.soll(200, "/api/schueler/ueben", fmt.Sprintf(`{"was":"weiter","pos":%d}`, pos))
+	}
+
+	e, err := frageEingabe{Typ: typZuordnen, Text: "A", Links: []string{"a", "b"}, Antworten: []string{"1", "2"}, Ton: "x.mp3", Aufdecken: "5"}.vonSchuelern()
+	if err != nil || len(e.Links) != 2 || e.Ton != "" || e.Aufdecken != "" {
+		t.Errorf("%+v %v", e, err)
 	}
 }

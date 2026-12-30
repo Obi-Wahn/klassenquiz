@@ -103,16 +103,48 @@ func gemischt(f *Frage, mischung []int) []string {
 	return texte
 }
 
-// ordnungGueltig: Jede gezeigte Antwort kommt genau einmal vor.
+const stelleOffen = -1
+
+// ordnungGueltig: Jede gezeigte Antwort kommt höchstens einmal vor. Offene Stellen gibt es,
+// wenn die Zeit um ist, bevor ein Kind fertig wurde.
 func ordnungGueltig(wahl []int, n int) bool {
-	sortiert := slices.Clone(wahl)
-	slices.Sort(sortiert)
-	for i, w := range sortiert {
-		if w != i {
+	belegt := map[int]bool{}
+	for _, w := range wahl {
+		if w == stelleOffen {
+			continue
+		}
+		if w < 0 || w >= n || belegt[w] {
 			return false
 		}
+		belegt[w] = true
 	}
-	return len(wahl) == n
+	return len(wahl) == n && len(belegt) > 0
+}
+
+// ordnungText ist die Lösung in Worten, mit a stattdessen die Antwort eines Kindes.
+// Beim Zuordnen stehen dann nur die falschen Paare da.
+func (s *Spiel) ordnungText(nr int, a *abgabe) string {
+	f := &s.quiz.Fragen[nr]
+	var teile []string
+	for i, richtig := range f.Antworten {
+		text := richtig
+		if a != nil {
+			if text = "?"; a.wahl[i] != stelleOffen {
+				text = f.Antworten[s.mischung[nr][a.wahl[i]]]
+			}
+		}
+		if f.Typ == typZuordnen {
+			if a != nil && text == richtig {
+				continue
+			}
+			text = paarText(f.Links[i], text)
+		}
+		teile = append(teile, text)
+	}
+	if f.Typ == typZuordnen {
+		return strings.Join(teile, ", ")
+	}
+	return strings.Join(teile, " → ")
 }
 
 // richtigeStellen sagt für jede Stelle, ob dort der richtige Text steht. Gleiche Texte sind austauschbar.
@@ -120,7 +152,7 @@ func (s *Spiel) richtigeStellen(t *Teilnehmer, nr int) []bool {
 	f := &s.quiz.Fragen[nr]
 	stellen := make([]bool, len(f.Antworten))
 	for i, w := range t.antworten[nr].wahl {
-		stellen[i] = f.Antworten[s.mischung[nr][w]] == f.Antworten[i]
+		stellen[i] = w != stelleOffen && f.Antworten[s.mischung[nr][w]] == f.Antworten[i]
 	}
 	return stellen
 }

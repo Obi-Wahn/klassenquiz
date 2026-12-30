@@ -30,20 +30,27 @@ type frageEingabe struct {
 	Toleranz  string   `json:"toleranz"` // leer: Die nächste Schätzung zählt
 	Einheit   string   `json:"einheit"`
 	Loesungen []string `json:"loesungen"`
+	Zeit      int      `json:"zeit"` // Sekunden, 0: wie beim Quiz, -1: ohne
 	Notizen   []string `json:"notizen"`
 
 	Links      []string `json:"links"`
 	Ton        string   `json:"ton"`
 	TonGeraete bool     `json:"tonGeraete"`
 	Aufdecken  string   `json:"aufdecken"` // Sekunden je Teil, „von Hand“ oder leer
+	Zuordnung           // nur im Fragenpool
 }
 
 type quizEingabe struct {
 	Datei   string         `json:"datei"` // leer: neues Quiz
 	Stand   string         `json:"stand"` // Prüfsumme der Datei beim Öffnen
 	Titel   string         `json:"titel"`
+	Fach    string         `json:"fach"`
+	Klasse  string         `json:"klasse"`
 	Notizen []string       `json:"notizen"`
+	Zeit    int            `json:"zeit"` // Sekunden, 0: ohne
 	Fragen  []frageEingabe `json:"fragen"`
+	// Schnelle richtige Antworten bringen keine zusätzlichen Punkte
+	OhneTempo bool `json:"ohneTempo"`
 }
 
 func einzeilig(text string) string { return strings.Join(strings.Fields(text), " ") }
@@ -57,7 +64,7 @@ func notizenSaeubern(notizen []string) []string {
 }
 
 func (e *frageEingabe) frage() (*Frage, error) {
-	f := &Frage{Typ: e.Typ, Text: einzeilig(e.Text), Bild: e.Bild, Notizen: notizenSaeubern(e.Notizen)}
+	f := &Frage{Typ: e.Typ, Text: einzeilig(e.Text), Bild: e.Bild, Zeit: e.Zeit, Zuordnung: e.Zuordnung.sauber(), Notizen: notizenSaeubern(e.Notizen)}
 	if f.Text == "" {
 		return nil, errors.New("Hier fehlt der Text der Frage")
 	}
@@ -67,6 +74,9 @@ func (e *frageEingabe) frage() (*Frage, error) {
 		if f.Aufdecken, err = aufdeckenLesen(e.Aufdecken); err != nil {
 			return nil, err
 		}
+	}
+	if e.Zeit != 0 && e.Zeit != ohneZeitlimit && !zeitGueltig(e.Zeit) {
+		return nil, errZeit
 	}
 	switch e.Typ {
 	case typAuswahl:
@@ -131,8 +141,8 @@ func (e *frageEingabe) frage() (*Frage, error) {
 }
 
 func eingabeAus(f Frage) frageEingabe {
-	e := frageEingabe{Typ: f.Typ, Text: f.Text, Bild: f.Bild, Antworten: f.Antworten, Richtig: f.Richtig,
-		Einheit: f.Einheit, Loesungen: f.Loesungen, Notizen: f.Notizen,
+	e := frageEingabe{Typ: f.Typ, Text: f.Text, Bild: f.Bild, Zeit: f.Zeit, Antworten: f.Antworten, Richtig: f.Richtig,
+		Einheit: f.Einheit, Loesungen: f.Loesungen, Notizen: f.Notizen, Zuordnung: f.Zuordnung,
 		Links: f.Links, Ton: f.Ton, TonGeraete: f.TonGeraete}
 	if f.Aufdecken != 0 {
 		e.Aufdecken = aufdeckenText(f.Aufdecken)
@@ -181,7 +191,7 @@ func (s *Server) quizLaden(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusConflict, "In der Datei "+datei+" steckt ein Fehler. Bitte dort beheben: "+err.Error())
 		return
 	}
-	e := quizEingabe{Datei: datei, Stand: pruefsumme(roh), Titel: q.Titel, Notizen: q.Notizen}
+	e := quizEingabe{Datei: datei, Stand: pruefsumme(roh), Titel: q.Titel, Fach: q.Fach, Klasse: q.Klasse, Notizen: q.Notizen, Zeit: q.Zeit, OhneTempo: q.OhneTempo}
 	if e.Titel == "" {
 		e.Titel = strings.TrimSuffix(datei, filepath.Ext(datei))
 	}
@@ -196,13 +206,17 @@ func (s *Server) quizSpeichern(w http.ResponseWriter, r *http.Request) {
 	if !lesen(w, r, &ein) {
 		return
 	}
-	q := &Quiz{Titel: einzeilig(ein.Titel), Notizen: notizenSaeubern(ein.Notizen)}
+	q := &Quiz{Titel: einzeilig(ein.Titel), Fach: einzeilig(ein.Fach), Klasse: klasseSaeubern(ein.Klasse), Notizen: notizenSaeubern(ein.Notizen), Zeit: ein.Zeit, OhneTempo: ein.OhneTempo}
 	if q.Titel == "" {
 		ablehnen(w, http.StatusUnprocessableEntity, "Bitte gib dem Quiz einen Titel.")
 		return
 	}
 	if len(ein.Fragen) == 0 {
 		ablehnen(w, http.StatusUnprocessableEntity, "Das Quiz braucht mindestens eine Frage.")
+		return
+	}
+	if q.Zeit != 0 && !zeitGueltig(q.Zeit) {
+		ablehnen(w, http.StatusUnprocessableEntity, errZeit.Error()+".")
 		return
 	}
 	for i := range ein.Fragen {
@@ -221,6 +235,7 @@ func (s *Server) quizSpeichern(w http.ResponseWriter, r *http.Request) {
 			antworten(w, http.StatusUnprocessableEntity, map[string]any{"fehler": err.Error(), "frage": i})
 			return
 		}
+		f.Zuordnung = Zuordnung{} // gehört zum Fragenpool, das Quiz hat seine eigene
 		q.Fragen = append(q.Fragen, *f)
 	}
 
@@ -325,13 +340,15 @@ func (s *Server) bildSenden(w http.ResponseWriter, name string) {
 	w.Write(roh)
 }
 
-// bildDerFrage zeigt der Klasse nur das Bild der laufenden Frage.
+// bildDerFrage zeigt der Klasse nur das Bild der laufenden Frage, beim Üben das der eigenen.
 func (s *Server) bildDerFrage(w http.ResponseWriter, r *http.Request) {
 	name := ""
 	var sichtbar []int
 	s.mu.Lock()
-	if s.spiel != nil && s.spiel.frageAnsicht(false) != nil && r.PathValue("name") == s.spiel.bildname() {
-		name, sichtbar = s.spiel.frage().Bild, s.spiel.sichtbar()
+	if s.spiel != nil {
+		if spiel := s.spiel.zuMarke(r.PathValue("name")); spiel != nil {
+			name, sichtbar = spiel.frage().Bild, spiel.sichtbar()
+		}
 	}
 	s.mu.Unlock()
 	if sichtbar != nil {
@@ -376,7 +393,7 @@ func (s *Server) bildHochladen(w http.ResponseWriter, r *http.Request) {
 
 var hochgeladen = regexp.MustCompile(`^(bild|ton)-[0-9a-f]{20}\.[a-z0-9]+$`)
 
-// dateienAufraeumen löscht hochgeladene Bilder und Töne, die kein Quiz mehr nennt. Von Hand abgelegte bleiben,
+// dateienAufraeumen löscht hochgeladene Bilder und Töne, die weder ein Quiz noch der Fragenpool nennt. Von Hand abgelegte bleiben,
 // ebenso Dateien des letzten Tages: Sie können zu einem noch nicht gespeicherten Quiz gehören.
 func (s *Server) dateienAufraeumen() {
 	var alt []string // Pfade
@@ -409,6 +426,11 @@ func (s *Server) dateienAufraeumen() {
 		}
 		genannt.Write(roh)
 	}
+	pool, err := os.ReadFile(s.daneben(poolDatei))
+	if err != nil && !os.IsNotExist(err) {
+		return
+	}
+	genannt.Write(pool)
 	if s.spiel != nil {
 		genannt.Write(quizSchreiben(s.spiel.quiz))
 	}
