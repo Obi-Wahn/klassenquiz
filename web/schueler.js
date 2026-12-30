@@ -13,6 +13,11 @@ const live = verbinden("/api/schueler/live", (a) => {
   zeichnen();
   const feld = document.getElementById("eingabe");
   if (neu && feld) feld.focus();
+  if (neu && a.ueben) {
+    window.scrollTo(0, 0);
+    const weiter = document.getElementById("weiter");
+    if (weiter) weiter.focus({ preventScroll: true });
+  }
 });
 
 function zeichnen(fehler) {
@@ -25,7 +30,8 @@ function zeichnen(fehler) {
         el("p", {}, "Gleich geht es los. Schau nach vorne."),
         a.tempoMax && el("p", { class: "leise" }, tempoHinweis(a))));
     case "frage": return frage(a, fehler);
-    case "aufloesung": return aufloesung(a);
+    case "aufloesung": return aufloesung(a, fehler);
+    case "uebungsende": return uebungsende(a, fehler);
     case "zwischenstand":
       return zeigen(kopf(a), el("section", { class: "mitte" },
         el("h1", {}, "Zwischenstand"), meinPlatz(a.ich)));
@@ -35,12 +41,14 @@ function zeichnen(fehler) {
     case "ende":
       return zeigen(kopf(a), el("section", { class: "mitte" },
         el("h1", {}, "Geschafft!"), meinPlatz(a.ich),
-        el("p", {}, a.ich.richtig + " von " + a.fragen + " richtig")));
+        el("p", {}, a.ich.richtig + " von " + a.fragen + " richtig"),
+        uebenAnbieten(a, fehler)));
   }
 }
 
 function kopf(a) {
-  return el("header", { class: "kopf" }, el("span", {}, a.titel), el("strong", {}, a.name));
+  return el("header", { class: "kopf" }, el("span", {}, a.titel), el("strong", {}, a.name),
+    a.ueben && a.frage && el("button", { class: "klein", onclick: uebe("schluss") }, "Üben beenden"));
 }
 
 function beitreten() {
@@ -84,7 +92,7 @@ function tippen(a, fehler) {
   });
   pruefen();
   zeigen(kopf(a),
-    el("div", { class: "mit-uhr" }, el("p", { class: "zaehler" }, "Frage " + (f.nr + 1) + " von " + f.von), uhr(f)),
+    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f),
     el("form", { class: "tippen", onsubmit: (e) => { e.preventDefault(); if (!knopf.disabled) abschicken(f.nr, [], entwurf); } },
       el("div", { class: "eingabe" }, feld, f.einheit && el("span", {}, f.einheit)), knopf),
@@ -114,7 +122,7 @@ function frage(a, fehler) {
   let status = mehrere ? "Hier sind mehrere Antworten richtig." : "Tippe auf deine Antwort.";
   if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern." + letzteZaehlt(a);
   zeigen(kopf(a),
-    el("div", { class: "mit-uhr" }, el("p", { class: "zaehler" }, "Frage " + (f.nr + 1) + " von " + f.von), uhr(f)),
+    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f),
     el("div", { class: "antworten" + (f.typ === "wahr-falsch" ? " zwei" : "") }, knoepfe),
     mehrere && el("button", { class: "haupt", disabled: !auswahl.length || unveraendert, onclick: () => abschicken(f.nr, auswahl) },
@@ -144,13 +152,13 @@ async function abschicken(nr, wahl, text) {
   }
 }
 
-function aufloesung(a) {
+function aufloesung(a, fehler) {
   const f = a.frage, meine = a.wahl || [];
   const dabei = meine.length || a.eingabe;
   const titel = !dabei ? "Keine Antwort abgegeben"
     : f.amNaechsten ? (a.warRichtig ? "Am nächsten dran!" : a.plus ? "Nah dran!" : "Andere waren näher dran")
     : a.warRichtig ? "Richtig!" : "Leider falsch";
-  zeigen(kopf(a),
+  zeigen(kopf(a), a.ueben && zaehler(a),
     el("section", { class: "urteil " + (a.warRichtig || a.plus ? "gut" : "schlecht"), role: "status" }, titel,
       a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte")),
       a.plusTempo && el("div", { class: "davon" }, "davon " + a.plusTempo + " für dein Tempo")),
@@ -161,5 +169,6 @@ function aufloesung(a) {
       return el("li", { class: "antwort farbe" + i + (richtig ? " richtig" : " falsch") },
         el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text),
         el("span", { class: "ergebnis" }, richtig && el("span", { class: "haken" }, "✓ richtig"), meine.includes(i) && " deine Antwort"));
-    })));
+    })),
+    uebenWeiter(a, fehler));
 }

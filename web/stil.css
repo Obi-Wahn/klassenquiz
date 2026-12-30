@@ -142,6 +142,10 @@ input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-of
 @media (min-width: 60rem) { .beamer .rangliste.lang { columns: 2; column-gap: 1em; } }
 @media (min-width: 90rem) { .beamer .rangliste.lang { columns: 3; column-gap: 1em; } }
 .bildknoepfe label { margin: 0; }
+/* Üben nach dem Quiz */
+.uebenwahl { display: grid; gap: .7rem; max-width: 26rem; margin: 1.5rem auto 0; text-align: center; }
+.uebenwahl button { min-height: 3.6rem; }
+.schueler .kopf strong { margin-left: auto; }
 
 /* Quiz-Auswahl */
 .nebenbei { display: flex; flex-wrap: wrap; gap: 0 1.1rem; margin-top: .1rem; }

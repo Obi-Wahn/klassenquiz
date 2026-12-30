@@ -178,10 +178,12 @@ function spiel(a) {
       f && f.ende && el("button", { onclick: () => tun("uhr-stoppen", { stand: a.stand }) }, "Uhr stoppen"),
       el("button", {
         class: a.phase === "ende" ? "haupt" : "", onclick: () => {
-          if (a.phase === "ende" || sicher === "beenden") return tun("beenden");
+          if ((a.phase === "ende" && !a.uebende) || sicher === "beenden") return tun("beenden");
           sicher = "beenden"; zeichnen();
         },
-      }, a.phase === "ende" ? "Fertig, Ergebnisse löschen" : sicher === "beenden" ? "Wirklich abbrechen und alles löschen?" : "Quiz abbrechen")),
+      }, a.uebende && sicher === "beenden" ? "Wirklich beenden, obwohl noch geübt wird?" : a.phase === "ende" ? "Fertig, Ergebnisse löschen" : sicher === "beenden" ? "Wirklich abbrechen und alles löschen?" : "Quiz abbrechen")),
+    a.phase === "ende" && el("p", {}, a.uebende ? mehrzahl(a.uebende, "Kind übt", "Kinder üben") + " gerade auf dem eigenen Gerät. Mit „Fertig“ endet auch das Üben."
+      : "Die Kinder können die Fragen jetzt auf ihren Geräten üben, bis du auf „Fertig“ tippst."),
     tabelle(a.rangliste, a.phase === "ende" && a.fragen),
     auswertung(a.auswertung),
     a.phase !== "ende" && el("h2", {}, mehrzahl(a.anzahl, "Teilnehmer", "Teilnehmer")),
