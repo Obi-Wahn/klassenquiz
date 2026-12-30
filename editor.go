@@ -304,12 +304,14 @@ func (s *Server) bildSenden(w http.ResponseWriter, name string) {
 	w.Write(roh)
 }
 
-// bildDerFrage zeigt der Klasse nur das Bild der laufenden Frage.
+// bildDerFrage zeigt der Klasse nur das Bild der laufenden Frage, beim Üben das der eigenen.
 func (s *Server) bildDerFrage(w http.ResponseWriter, r *http.Request) {
 	name := ""
 	s.mu.Lock()
-	if s.spiel != nil && s.spiel.frageAnsicht(false) != nil && r.PathValue("name") == s.spiel.bildname() {
-		name = s.spiel.frage().Bild
+	if s.spiel != nil {
+		if spiel := s.spiel.zuMarke(r.PathValue("name")); spiel != nil {
+			name = spiel.frage().Bild
+		}
 	}
 	s.mu.Unlock()
 	s.bildSenden(w, name)

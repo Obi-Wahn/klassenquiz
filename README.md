@@ -8,6 +8,7 @@
 - **Frageneditor** im Browser, dazu zwei Beispiel-Quizze zum Ausprobieren
 - **Fragen der Klasse:** Kinder reichen eigene Fragen ein, die Lehrkraft prüft sie und sammelt sie im **Fragenpool**
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
+- **Üben nach dem Quiz:** Jedes Kind geht die Fragen in seinem Tempo noch einmal durch
 - **Auswertung** für die Lehrkraft: Welche Fragen fielen schwer? Auf Wunsch als Datei ohne Namen
 - **Datensparsam:** Spitznamen genügen, Antworten werden nicht gespeichert, Namen nur freiwillig [bei eingereichten Fragen](#fragen-der-klasse) bis zur Prüfung
 - Läuft unter **Windows, macOS, Linux und auf dem Raspberry Pi**, allein oder mit der [Schulapp-Zentrale](#mit-der-schulapp-zentrale)
@@ -61,8 +62,9 @@ Die PIN der Lehrkraft steht auf der Karte unter **Lehrer-PIN**. Dort lässt sie 
 2. Die Klasse scannt den QR-Code oder öffnet die angezeigte Adresse, gibt Code und Spitznamen ein.
 3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern.
 4. Nach der letzten Frage folgt die **Siegerehrung**: Platz 3, 2 und 1 erscheinen nacheinander auf dem Beamer, danach die Tabelle mit allen.
+5. Solange die Tabelle zu sehen ist, kann jedes Kind auf seinem Gerät **üben**: alle Fragen oder nur die falschen, mit der Lösung nach jeder Antwort. Das Ergebnis des Quiz ändert sich dadurch nicht. **Fertig, Ergebnisse löschen** beendet auch das Üben.
 
-**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Tempo zählt nicht. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
+**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Tempo zählt nicht. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
 
 Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen eigenen Platz auf seinem Gerät. Die Tabelle am Ende zeigt alle Namen.
 
