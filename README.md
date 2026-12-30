@@ -11,6 +11,7 @@
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
 - **Üben nach dem Quiz:** Jedes Kind geht die Fragen in seinem Tempo noch einmal durch
 - **Auswertung** für die Lehrkraft: Welche Fragen fielen schwer? Auf Wunsch als Datei ohne Namen
+- **Heller und dunkler Modus** auf allen Seiten, der Beamer lässt sich eigens umstellen
 - **Datensparsam:** Spitznamen genügen, Antworten werden nicht gespeichert, Namen nur freiwillig [bei eingereichten Fragen](#fragen-der-klasse) bis zur Prüfung
 - Läuft unter **Windows, macOS, Linux und auf dem Raspberry Pi**, allein oder mit der [Schulapp-Zentrale](#mit-der-schulapp-zentrale)
 
@@ -61,7 +62,7 @@ Die PIN der Lehrkraft steht auf der Karte unter **Lehrer-PIN**. Dort lässt sie 
 
 1. Auf der Seite der Lehrkraft ein Quiz **starten** und die **Beamer-Ansicht** öffnen (am besten in einem eigenen Fenster auf dem Beamer).
 2. Die Klasse scannt den QR-Code oder öffnet die angezeigte Adresse, gibt Code und Spitznamen ein.
-3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern.
+3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern. **Lösung nur hier zeigen** blendet sie auf der Seite der Lehrkraft schon vorher ein.
 4. Nach der letzten Frage folgt die **Siegerehrung**: Platz 3, 2 und 1 erscheinen nacheinander auf dem Beamer, danach die Tabelle mit allen.
 5. Solange die Tabelle zu sehen ist, kann jedes Kind auf seinem Gerät **üben**: alle Fragen oder nur die falschen, mit der Lösung nach jeder Antwort. Das Ergebnis des Quiz ändert sich dadurch nicht. **Fertig, Ergebnisse löschen** beendet auch das Üben.
 
@@ -75,13 +76,15 @@ Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen ei
 
 <img src="docs/bilder/zwischenstand.png" width="70%" alt="Zwischenstand auf dem Beamer: die ersten fünf mit Platz, Spitzname und Punkten, darunter der Hinweis „Deinen Platz siehst du auf deinem Gerät.“">
 
-**Auswertung:** Unter der Tabelle sieht die Lehrkraft auf ihrer Seite, welche Fragen schwer waren, die schwerste zuerst, mit dem Anteil richtiger Antworten und dem häufigsten Fehler. Falsche Antworten stehen dort erst, wenn mindestens zwei sie gegeben haben. Bei Schätzfragen, bei denen der nächste Tipp gewinnt, steht statt des Anteils die mittlere Schätzung.
+**Auswertung:** Neben der Tabelle sieht die Lehrkraft auf ihrer Seite, welche Fragen schwer waren, die schwerste zuerst, mit dem Anteil richtiger Antworten und dem häufigsten Fehler. Falsche Antworten stehen dort erst, wenn mindestens zwei sie gegeben haben. Bei Schätzfragen, bei denen der nächste Tipp gewinnt, steht statt des Anteils die mittlere Schätzung.
 
 <img src="docs/bilder/auswertung.png" width="70%" alt="Auswertung auf der Seite der Lehrkraft: Fragen mit Balken für den Anteil richtiger Antworten, die schwerste oben">
 
 **Als Datei ohne Namen herunterladen** legt eine Tabelle (`.csv`) für Excel, Numbers oder LibreOffice im Download-Ordner ab. Sie enthält je Frage nur Zahlen für die ganze Klasse und den häufigsten Fehler. Das Programm selbst speichert keine Auswertung.
 
 Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse löschen** oder beim Beenden des Programms sind sie weg.
+
+**Heller und dunkler Modus:** Der Knopf dafür steht auf jeder Seite in der Leiste oben, beim Warten auf dem Beamer unten rechts. Ohne eigene Wahl richten sich die Seiten nach der Einstellung des Geräts. Der Beamer ist zuerst immer hell und merkt sich seine Wahl getrennt.
 
 | Seite | Für wen |
 | --- | --- |
@@ -92,7 +95,7 @@ Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse lös
 
 ## Eigene Quizze
 
-Auf der Seite der Lehrkraft **Neues Quiz erstellen** oder bei einem vorhandenen **Bearbeiten** wählen, Fragen eingeben, **Speichern**. Neun Arten gibt es:
+Auf der Seite der Lehrkraft **Neues Quiz** oder bei einem vorhandenen **Bearbeiten** wählen, Fragen eingeben, **Speichern**. Links steht die Liste aller Fragen, rechts die gewählte. Neun Arten gibt es:
 
 | Art | So antwortet die Klasse |
 | --- | --- |
@@ -117,13 +120,13 @@ Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Auf
 ### Ordnen, kopieren, importieren und exportieren
 
 - **Fach und Klasse** lassen sich im Editor eintragen, mehrere Klassen mit Komma (`7a, 7b`). Die Quiz-Auswahl ist dann nach Fächern geordnet und lässt sich nach Fach und Klasse filtern.
-- **Kopieren** legt eine Kopie an und öffnet sie im Editor, zum Beispiel für eine leichtere Fassung.
-- **Exportieren** lädt ein Quiz samt Bildern und Tönen als eine Datei (`.klassenquiz`) herunter, zum Sichern oder für Kollegen.
-- **Quiz importieren** holt solche Dateien und einfache Textdateien in die Liste, auch mehrere auf einmal. Steckt in einer Textdatei ein Fehler, lässt sie sich gleich als Text öffnen und berichtigen.
+- **Kopieren** (unter **Mehr …**) legt eine Kopie an und öffnet sie im Editor, zum Beispiel für eine leichtere Fassung.
+- **Exportieren** (unter **Mehr …**) lädt ein Quiz samt Bildern und Tönen als eine Datei (`.klassenquiz`) herunter, zum Sichern oder für Kollegen.
+- **Importieren** holt solche Dateien und einfache Textdateien in die Liste, auch mehrere auf einmal. Steckt in einer Textdatei ein Fehler, lässt sie sich gleich als Text öffnen und berichtigen.
 
 ### Als Text schreiben
 
-**Als Text schreiben** öffnet das ganze Quiz in einem Textfeld, zum Tippen, Einfügen und Kopieren. Darunter steht beim Schreiben, welche Fragen erkannt sind oder in welcher Zeile etwas fehlt. **Ansicht mit Feldern** wechselt jederzeit zurück. So kurz geht es:
+**Als Text schreiben** öffnet das ganze Quiz in einem Textfeld, zum Tippen, Einfügen und Kopieren. Daneben steht beim Schreiben, welche Fragen erkannt sind oder in welcher Zeile etwas fehlt. **Einzeln** wechselt jederzeit zurück. So kurz geht es:
 
 ```
 Titel: Frankreich
@@ -240,4 +243,4 @@ Go ab 1.25. `go test ./...` prüft alles, `go run . -daten daten` startet, `./ba
 
 ## Lizenz
 
-[MIT-Lizenz](LICENSE): Das Klassenquiz darf frei genutzt, verändert und weitergegeben werden, solange der Lizenztext dabeibleibt. Die QR-Codes erzeugt [rsc.io/qr](https://github.com/rsc/qr) (BSD-Lizenz).
+[MIT-Lizenz](LICENSE): Das Klassenquiz darf frei genutzt, verändert und weitergegeben werden, solange der Lizenztext dabeibleibt. Die QR-Codes erzeugt [rsc.io/qr](https://github.com/rsc/qr) (BSD-Lizenz). Die Schrift ist [Lexend](https://github.com/googlefonts/lexend) (SIL Open Font License, [Lizenztext](docs/Lexend-Lizenz.txt)).

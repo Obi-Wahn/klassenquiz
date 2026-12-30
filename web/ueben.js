@@ -10,7 +10,7 @@ const uebe = (was, pos) => async (e) => {
   }
 };
 
-const zaehler = (a) => el("p", { class: "zaehler" }, a.ueben
+const zaehler = (a) => (a.ueben
   ? "Üben: Frage " + (a.ueben.pos + 1) + " von " + a.ueben.von
   : "Frage " + (a.frage.nr + 1) + " von " + a.frage.von);
 

@@ -28,13 +28,14 @@ function zeichnen(fokus) {
 }
 
 const zumQuiz = () => el("a", { href: "/schueler", class: "knopf klein" }, "← Zum Quiz");
+const kopf = () => el("header", { class: "kopf" }, el("a", { href: "/schueler" }, "← Zum Quiz"), el("span", { class: "schub" }), modusKnopf());
 
 function formular() {
   const feldCode = el("input", { type: "text", id: "code", inputmode: "numeric", autocomplete: "off", maxlength: 6, required: true, oninput: () => { code = feldCode.value; } });
   const feldName = el("input", { type: "text", id: "name", autocomplete: "off", spellcheck: "false", maxlength: 20, oninput: () => { name = feldName.value; } });
   feldCode.value = code; feldName.value = name;
   zeigen(
-    el("header", { class: "kopf" }, el("span", {}, "Klassenquiz"), zumQuiz()),
+    kopf(),
     el("h1", {}, "Eigene Frage einreichen"),
     thema && el("p", {}, "Für ", el("strong", {}, thema)),
     el("form", { onsubmit: abschicken },
@@ -67,7 +68,7 @@ function danke() {
   const weiter = el("button", { type: "button", class: "haupt", onclick: () => {
     frage = neueFrage(frage.art); melden(""); formular(); document.getElementById("ftext").focus();
   } }, "Noch eine Frage einreichen");
-  zeigen(el("header", { class: "kopf" }, el("span", {}, "Klassenquiz"), zumQuiz()),
+  zeigen(kopf(),
     el("section", { class: "mitte" }, el("h1", {}, "Danke, deine Frage ist angekommen!"),
       el("p", {}, "„" + text + "“"),
       el("p", {}, "Deine Lehrkraft schaut sie sich an. Danach kann sie in einem Quiz vorkommen."),

@@ -1,156 +1,351 @@
-:root { --tinte: #17263a; --leise: #55657a; --grund: #f3f5f8; --karte: #fff; --rand: #c9d2dd; --haupt: #17324d; --gut: #11683f; --schlecht: #a3262a; }
+/* Lexend (SIL Open Font License, siehe docs/Lexend-Lizenz.txt) liegt im Programm, das Schulnetz hat nicht immer Internet. */
+@font-face { font-family: Lexend; font-weight: 100 900; font-display: swap; src: url(/web/schrift/lexend-ext.woff2) format("woff2"); unicode-range: U+100-130, U+132-151, U+154-24F, U+1E00-1EFF; }
+@font-face { font-family: Lexend; font-weight: 100 900; font-display: swap; src: url(/web/schrift/lexend.woff2) format("woff2"); unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2000-206F, U+20AC, U+2122, U+2212; }
+
+/* Alle Farben stehen hier, einmal hell und einmal dunkel. modus.js setzt data-modus. */
+:root {
+  color-scheme: light;
+  --grund: #fff; --flaeche: #f0f3f7; --karte: #fff; --feld: #fff; --rand: #c8d1dc;
+  --tinte: #1b2736; --leise: #526174;
+  --leiste: #1f2d3f; --leiste-text: #fff;
+  --haupt: #2c5a8a; --haupt-text: #fff; --auswahl: #d9e4f0; --link: #2c5a8a;
+  --gut: #22694a; --gut-voll: #2b6b4e; --gut-flaeche: #e5f1ea;
+  --schlecht: #a2353a; --schlecht-voll: #934046;
+  --warnung: #f5e2b4; --warnung-text: #4a3500; --fokus: #c98a12; --balken: .2;
+  --gold: #d1ab45; --silber: #b3bdc8; --bronze: #bf8f70;
+}
+:root[data-modus=dunkel] {
+  color-scheme: dark;
+  --grund: #141b24; --flaeche: #1b2530; --karte: #1b2530; --feld: #121922; --rand: #3b4858;
+  --tinte: #e6ebf1; --leise: #a6b3c2;
+  --leiste: #0d131a; --leiste-text: #e6ebf1;
+  --haupt: #8fb4da; --haupt-text: #0f1a26; --auswahl: #2b3c4f; --link: #a3c3e4;
+  --gut: #85cba6; --gut-voll: #2b6b4e; --gut-flaeche: #1d372b;
+  --schlecht: #f0a3a5; --schlecht-voll: #8a3d43;
+  --warnung: #4b3c16; --warnung-text: #f7e4b5; --fokus: #e0ab46; --balken: .5;
+}
+/* Antworten: gedeckte Farben, der Buchstabe hilft beim Unterscheiden */
+.farbe0 { --farbe: #33608f; } .farbe1 { --farbe: #8a5a35; } .farbe2 { --farbe: #2f6d67; }
+.farbe3 { --farbe: #69537f; } .farbe4 { --farbe: #87485c; } .farbe5 { --farbe: #525e6c; }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--grund); color: var(--tinte); font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
-main { max-width: 46rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
-h1 { font-size: 1.7rem; line-height: 1.2; margin: 1rem 0; }
+body { margin: 0; background: var(--grund); color: var(--tinte); font: 17px/1.45 Lexend, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+/* Inhalt in der Mitte, Leisten und zweispaltige Teile über die ganze Breite */
+main { display: grid; grid-template-columns: minmax(1rem, 1fr) minmax(0, var(--breite, 46rem)) minmax(1rem, 1fr); align-content: start; min-height: 100vh; min-height: 100dvh; padding-bottom: 2rem; }
+main > * { grid-column: 2; min-width: 0; }
+main > .kopf, main > .geteilt { grid-column: 1 / -1; }
+main:has(> .geteilt) { padding-bottom: 0; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 1.5rem 0 1rem; }
 h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
 p { margin: .6rem 0; }
-.leise { color: var(--leise); }
-.leise, .kopf { font-size: .95rem; }
+a { color: var(--link); }
+.leise { color: var(--leise); font-size: .95rem; }
 .fehler { color: var(--schlecht); font-weight: 600; }
 .fehler:empty { display: none; }
 .gross { font-size: 1.6rem; font-weight: 700; }
-.kopf { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding-bottom: .6rem; border-bottom: 1px solid var(--rand); }
 .mitte { text-align: center; padding-top: 18vh; }
-#verbindung { position: sticky; top: 0; z-index: 2; background: #ffe2a8; color: #4a3000; text-align: center; padding: .5rem; }
+#verbindung { position: sticky; top: 0; z-index: 4; background: var(--warnung); color: var(--warnung-text); text-align: center; padding: .5rem; }
 
-button, .knopf { display: inline-block; font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.1rem; border: 2px solid var(--rand); border-radius: .6rem; background: var(--karte); color: var(--tinte); cursor: pointer; text-decoration: none; touch-action: manipulation; }
+/* Leiste oben */
+.kopf { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.4rem; min-height: 3.6rem; padding: .4rem max(1.2rem, env(safe-area-inset-left)); background: var(--leiste); color: var(--leiste-text); }
+:root[data-modus=dunkel] .kopf { border-bottom: 1px solid var(--rand); }
+.kopf > .schub { margin-left: auto; }
+.kopf > * { min-width: 0; overflow-wrap: anywhere; }
+.kopf a:not(.knopf) { color: inherit; text-decoration: none; padding: .6rem 0; }
+.kopf a:not(.knopf):hover, .leistenknopf:hover { text-decoration: underline; }
+.schueler .kopf > :first-child { flex: 1 1 8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kopf .name { font-weight: 700; font-size: 1.15rem; }
+.kopf a.hier { font-weight: 700; box-shadow: inset 0 -3px var(--gold); }
+.zahlmarke { background: var(--gold); color: #1b2736; border-radius: 1em; padding: .05em .6em; font-weight: 700; font-size: .85rem; }
+.leistenknopf { min-height: 2.6rem; padding: .3rem 0; border: 0; background: none; color: inherit; font-weight: 400; font-size: .95rem; }
+
+button, .knopf { display: inline-block; font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.1rem; border: 2px solid var(--rand); border-radius: .7rem; background: var(--karte); color: var(--tinte); cursor: pointer; text-decoration: none; touch-action: manipulation; }
 .klein { font-size: .9rem; }
-button.haupt, .knopf.haupt { background: var(--haupt); border-color: var(--haupt); color: #fff; }
+button.haupt, .knopf.haupt { background: var(--haupt); border-color: var(--haupt); color: var(--haupt-text); }
+.kopf .haupt { background: #fff; border-color: #fff; color: #1f2d3f; }
+button.leistenknopf { border: 0; background: none; color: inherit; font-weight: 400; }
 button:disabled { opacity: .5; cursor: default; }
-:focus-visible { outline: 3px solid #e39a00; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
 .aktionen { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.2rem 0; }
 
 .karte { background: var(--karte); border: 1px solid var(--rand); border-radius: .9rem; padding: 1.2rem; margin: 1rem 0; }
-form.karte { max-width: 24rem; margin: 6vh auto 0; display: flex; flex-direction: column; }
+form.karte { width: 100%; max-width: 24rem; margin: 8vh auto 0; align-self: start; display: flex; flex-direction: column; }
 form.karte h1 { margin-top: 0; }
 form.karte button { margin-top: 1rem; }
 label { font-weight: 600; margin-top: .7rem; }
-input { font: inherit; font-size: 1.25rem; padding: .55rem .7rem; border: 2px solid var(--rand); border-radius: .5rem; width: 100%; color: inherit; background: #fff; }
+input, textarea, select { background: var(--feld); color: inherit; }
+input { font: inherit; font-size: 1.25rem; padding: .55rem .7rem; border: 2px solid var(--rand); border-radius: .6rem; width: 100%; }
 
-.antworten { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .7rem; }
-.antwort { position: relative; overflow: hidden; display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 3.6rem; padding: .6rem .9rem; border-radius: .7rem; border: 3px solid transparent; color: #fff; background: var(--farbe); text-align: left; font-size: 1.15rem; font-weight: 600; }
-button.antwort { min-height: 4.2rem; }
-.farbe0 { --farbe: #1f5fbf; } .farbe1 { --farbe: #a8480a; } .farbe2 { --farbe: #0a6f64; }
-.farbe3 { --farbe: #7a3fb0; } .farbe4 { --farbe: #a82464; } .farbe5 { --farbe: #4a5568; }
+.antworten { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8rem; }
+.antwort { position: relative; overflow: hidden; display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 3.6rem; padding: .6rem 1rem; border-radius: .9rem; border: 2px solid transparent; color: #fff; background: var(--farbe); text-align: left; font-size: 1.2rem; font-weight: 600; }
 .marke { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: #fff; color: var(--farbe); display: grid; place-items: center; font-weight: 800; }
 .antwort > :not(.balken) { position: relative; }
 .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .frage { overflow-wrap: anywhere; }
-.gewaehlt { border-color: var(--tinte); box-shadow: 0 0 0 3px #ffd166; }
-.blass { opacity: .75; }
-/* Auflösung: helle Fläche mit Balken, die richtige Antwort grün umrandet */
-li.richtig, li.falsch { background: #fff; color: var(--tinte); border-color: var(--rand); }
-li.richtig .marke, li.falsch .marke { background: var(--farbe); color: #fff; }
-li.richtig { border-color: var(--gut); background: #e9f7ef; }
-.balken { position: absolute; left: 0; top: 0; bottom: 0; background: var(--farbe); opacity: .22; }
+.gewaehlt { box-shadow: 0 0 0 3px var(--grund), 0 0 0 7px var(--tinte); }
+/* Auflösung: ruhige Fläche mit Balken, die richtige Antwort grün umrandet */
+li.richtig, li.falsch { background: var(--karte); color: var(--tinte); border-color: var(--rand); }
+li.richtig .marke, li.falsch .marke, .lehrkraft .antwort .marke { background: var(--farbe); color: #fff; }
+li.richtig, .lehrkraft li.richtig { border-color: var(--gut); background: var(--gut-flaeche); }
+.balken { position: absolute; left: 0; top: 0; bottom: 0; background: var(--farbe); opacity: var(--balken); }
+li.richtig .balken { background: var(--gut-voll); }
 .ergebnis { white-space: nowrap; }
-.haken { color: var(--gut); font-weight: 800; }
-.urteil { margin-top: 1rem; padding: .9rem; border-radius: .7rem; color: #fff; text-align: center; font-size: 1.4rem; font-weight: 700; }
-.gut { background: var(--gut); } .schlecht { background: var(--schlecht); }
+.haken { color: var(--gut); font-weight: 700; }
+.urteil { margin-top: 1rem; padding: 1rem; border-radius: .9rem; color: #fff; text-align: center; font-size: 1.5rem; font-weight: 700; }
+.gut { background: var(--gut-voll); } .schlecht { background: var(--schlecht-voll); }
 
-.liste { list-style: none; padding: 0; }
-.liste li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1rem; margin: .5rem 0; background: var(--karte); border: 1px solid var(--rand); border-radius: .7rem; }
-.schmal li { padding: .35rem .8rem; margin: .3rem 0; }
+.liste { list-style: none; padding: 0; margin: 0; }
+.liste li { display: flex; justify-content: space-between; align-items: center; gap: .6rem 1rem; padding: .9rem 0; border-bottom: 1px solid var(--rand); }
+.schmal li { padding: .45rem 0; }
 .pfad { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; overflow-wrap: anywhere; user-select: all; }
 .adresse { font-size: 1.4rem; font-weight: 700; overflow-wrap: anywhere; }
-.code { font-size: 1.8rem; font-weight: 800; letter-spacing: .12em; }
+.code { font-size: 1.8rem; font-weight: 800; letter-spacing: .08em; }
 
-@media (min-width: 40rem) { .schueler .zwei { grid-template-columns: 1fr 1fr; } }
+/* Wie weit ist das Quiz? */
+.fortschritt { display: flex; gap: .3rem; }
+.fortschritt span { flex: 1; height: .45rem; border-radius: 1rem; background: var(--auswahl); }
+.fortschritt .da { background: var(--haupt); }
 
-/* Beamer: groß, aus der letzten Reihe lesbar */
-.beamer main { max-width: none; padding: 2vh 4vw; font-size: clamp(18px, 2.1vw, 40px); }
-.beamer h1 { font-size: clamp(28px, 3.6vw, 76px); }
-.beamer .kopf, .beamer .leise { font-size: .85em; }
-.beamer .antwort { font-size: 1.15em; min-height: 3em; }
-.beamer .marke { width: 1.8em; height: 1.8em; }
-.beamer .fuss { font-weight: 700; }
-.einladung { display: flex; align-items: center; gap: 4vw; flex-wrap: wrap; }
-.qr { width: min(46vh, 36vw); min-width: 220px; border-radius: .6rem; }
-.beamer .adresse { font-size: 1.35em; }
-.beamer .code { font-size: 3.2em; line-height: 1.1; margin: 0; }
-.namen { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5em; }
-.namen li { background: var(--karte); border: 1px solid var(--rand); border-radius: 2em; padding: .2em .8em; }
+/* Geräte der Kinder: Frage und Antworten füllen den Bildschirm */
+.schueler main { --breite: 60rem; grid-template-rows: auto 1fr; }
+.schueler.editor main { --breite: 46rem; grid-template-rows: none; }
+.frageseite { display: flex; flex-direction: column; }
+.frageanfang { padding-top: 1rem; }
+.frageseite h1 { font-size: clamp(1.5rem, 1.1rem + 2vw, 2.3rem); margin: 1.2rem 0; }
+.frageseite > .antworten { flex: 1; grid-auto-rows: 1fr; margin: .4rem 0 1rem; max-height: calc(var(--n, 4) * 13rem); min-height: min-content; }
+.frageseite > .antworten .antwort { font-size: clamp(1.15rem, 1rem + .9vw, 1.6rem); min-height: 4.2rem; padding-inline: 1.2rem; }
+.frageseite > .status { margin: .4rem 0 1rem; }
+.n2 { --n: 2; } .n3 { --n: 3; } .n5 { --n: 5; } .n6 { --n: 6; }
+@media (min-width: 48rem) and (orientation: landscape) {
+  .frageseite > .antworten:not(.folge) { grid-template-columns: 1fr 1fr; --n: 2; }
+  .frageseite > .n2:not(.folge) { --n: 1; } .frageseite > .n5:not(.folge), .frageseite > .n6:not(.folge) { --n: 3; }
+}
+
+/* Beamer: groß, aus der letzten Reihe lesbar, ohne leere Hälfte */
+.beamer main { display: flex; flex-direction: column; padding: 0; font-size: clamp(18px, 2vw, 44px); }
+.beamer main > :not(.kopf):not(.geteilt) { margin-left: 4vw; margin-right: 4vw; }
+.beamer .kopf { font-size: .8em; padding: .4em 4vw; min-height: 2.8em; }
+.beamer .leise { font-size: .9em; }
+.beamer .leistenknopf { font-size: .8em; opacity: .75; }
+.beamer h1 { font-size: clamp(28px, 4.2vw, 92px); line-height: 1.14; margin: .45em 0; }
+.beamer h1.lang { font-size: clamp(24px, 3vw, 66px); }
+.beamer .fortschritt { margin-top: .8em; }
+.beamer .fortschritt span { height: .35em; }
+.buehne { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; }
+.buehne > .antworten, .buehne > .mit-bild { flex: 1; }
+.beamer .antworten { grid-auto-rows: 1fr; gap: .7em; margin: 0; }
+.beamer .buehne > .n2 { max-height: 9em; }
+.beamer .antwort { font-size: 1.4em; min-height: 2.4em; gap: .7em; padding: .3em .8em; border-radius: .6em; border-width: .1em; line-height: 1.25; }
+.beamer .n5 .antwort, .beamer .n6 .antwort { font-size: 1.15em; }
+.beamer .antworten.lang .antwort { font-size: 1.05em; }
+.beamer .marke { width: 1.6em; height: 1.6em; }
+.beamer .fuss { font-weight: 600; margin-top: .8em; margin-bottom: .8em; }
+.stimmen { display: flex; align-items: center; gap: 1em; }
+.spur { flex: 1; height: .5em; border-radius: 1em; background: var(--auswahl); overflow: hidden; }
+.spur span { display: block; height: 100%; border-radius: 1em; background: var(--haupt); }
+.beamer .geteilt { flex: 1; display: grid; grid-template-columns: minmax(0, 35vw) minmax(0, 1fr); }
+.einladung { background: var(--leiste); color: var(--leiste-text); padding: 3vw; display: flex; flex-direction: column; justify-content: center; gap: .8em; }
+.einladung p { margin: 0; }
+.qr { display: block; width: 100%; max-height: 56vh; object-fit: contain; border-radius: .6rem; background: #fff; }
+.beamer .adresse { font-size: 1em; }
+.beamer .code { font-size: 3.2em; line-height: 1; color: var(--gold); }
+.dabei { padding: 3vw 4vw; display: flex; flex-direction: column; }
+.dabei h1 { margin-top: 0; }
+.dabei .leistenknopf { margin-top: auto; align-self: flex-end; color: var(--leise); }
+.namen { list-style: none; padding: 0; margin: .6em 0; display: flex; flex-wrap: wrap; gap: .5em; }
+.namen li { background: var(--auswahl); border-radius: 2em; padding: .25em .9em; font-weight: 600; }
+.namen.viele { font-size: .8em; }
 @media (min-width: 60rem) { .beamer .antworten { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 45rem) { .beamer .geteilt { grid-template-columns: 1fr; } }
+
+/* Seiten der Lehrkraft: zwei Spalten, auf schmalen Geräten untereinander */
+.lehrkraft .geteilt { display: grid; align-items: stretch; grid-template-rows: auto 1fr; min-height: calc(100vh - 3.6rem); }
+.seite { background: var(--flaeche); padding: 1.6rem 1.4rem; min-width: 0; }
+.seite > h2:first-child, .seite > :first-child > h2:first-child { margin-top: 0; }
+.haupt-teil { padding: 1.6rem 2rem 2rem; min-width: 0; }
+.haupt-teil > h1:first-child, .haupt-teil > section > h1:first-child, .haupt-teil > .titelzeile h1 { margin-top: 0; }
+.titelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; margin-bottom: 1rem; }
+.titelzeile h1 { margin: 0 auto 0 0; }
+@media (min-width: 56rem) {
+  .lehrkraft .geteilt { grid-template-rows: none; }
+  .auswahlseite { grid-template-columns: 15rem minmax(0, 1fr); }
+  .auswahlseite.ohne-filter { grid-template-columns: minmax(0, 60rem); justify-content: center; }
+  .laufend, .textseite { grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem); }
+  .bearbeiten { grid-template-columns: 21rem minmax(0, 1fr); }
+}
+
+/* Quiz-Auswahl */
+.filterknopf { display: flex; align-items: center; justify-content: space-between; gap: .8rem; width: 100%; border: 0; background: none; font-weight: 400; text-align: left; padding: .4rem .8rem; }
+.filterknopf[aria-pressed=true] { background: var(--auswahl); font-weight: 700; }
+.filterknopf span { min-width: 0; overflow-wrap: anywhere; }
+.auswahlseite h2 { color: var(--leise); }
+.auswahlseite .seite h2 { color: inherit; padding-left: .8rem; }
+.liste li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.quizname { font-weight: 700; font-size: 1.15rem; }
+.dateiwahl { position: relative; }
+.dateiwahl label { margin: 0; }
+.mehr { position: relative; }
+.mehr > summary { list-style: none; color: var(--link); padding: .6rem .5rem; border-radius: .5rem; }
+.mehr > summary::-webkit-details-marker { display: none; }
+.mehr > div { position: absolute; right: 0; top: 100%; z-index: 3; width: 12rem; padding: .4rem; background: var(--karte); border: 1px solid var(--rand); border-radius: .7rem; box-shadow: 0 .4rem 1.4rem rgb(0 0 0 / .22); }
+.mehr > div > * { display: block; width: 100%; padding: .6rem .8rem; border: 0; border-radius: .5rem; background: none; font-weight: 400; text-align: left; color: inherit; text-decoration: none; }
+.mehr > div > :hover { background: var(--auswahl); }
+.hilfe { margin-top: 2.5rem; }
+@media (max-width: 55.99rem) {
+  .auswahlseite .seite { padding: 1rem; }
+  .filtergruppe { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; }
+  .auswahlseite .seite h2 { margin: 0; padding: 0 .4rem 0 0; }
+  .filterknopf { width: auto; }
+  .haupt-teil { padding: 1.2rem 1rem 1.5rem; }
+}
+@media (max-width: 40rem) { .auswahlseite .liste li { flex-wrap: wrap; } .auswahlseite .liste li > :first-child { flex: 1 1 100%; } }
+
+/* Laufendes Quiz */
+.steuerung { display: flex; flex-direction: column; }
+.steuerung .mit-uhr h1 { margin: .2rem 0 .8rem; }
+.steuerung .fortschritt { margin-bottom: 1rem; }
+.lehrkraft .antwort { background: var(--flaeche); color: var(--tinte); min-height: 3.6rem; }
+.lehrkraft li.falsch { background: var(--karte); border-color: var(--rand); }
+.fest { position: sticky; bottom: 0; z-index: 2; margin: auto 0 0; padding: 1rem 0; background: var(--grund); border-top: 1px solid var(--rand); align-items: center; }
+.steuerung + .seite { padding-bottom: 2rem; }
+.fest > :first-child { margin-right: auto; }
+.fest .haupt { font-size: 1.2rem; min-height: 3.4rem; padding-inline: 2rem; }
+.vorab { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin: .4rem 0 1rem; }
+.anteil { display: flex; align-items: baseline; gap: .7rem; font-weight: 600; margin: 0 0 1rem; }
+.anteil strong { font-size: 2.8rem; line-height: 1; font-weight: 800; }
+.leute { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: .5rem 0 1rem; }
+.leute button { border-radius: 2em; font-size: .95rem; padding: .3rem .9rem; border-color: var(--auswahl); background: var(--auswahl); }
+.leute .fehlt { background: var(--karte); border: 2px dashed var(--leise); }
+.leute .weg-da { font-weight: 400; font-style: italic; }
+.leute .sicher, .sicher { border-color: var(--schlecht); color: var(--schlecht); background: var(--karte); }
 
 /* Bilder, Schätzen und Eintippen */
-.bild { display: block; max-width: 100%; max-height: 42vh; margin: 1rem auto; border-radius: .7rem; background: #fff; }
+.bild { display: block; max-width: 100%; max-height: 38vh; margin: 0 auto 1rem; border-radius: .9rem; background: #fff; }
 .eingabe { display: flex; align-items: center; gap: .7rem; font-size: 1.25rem; font-weight: 600; }
-.eingabe input { font-size: 1.5rem; min-height: 3.6rem; }
-.tippen button { margin-top: .9rem; width: 100%; min-height: 3.6rem; }
-.loesung { background: #e9f7ef; border: 3px solid var(--gut); border-radius: .7rem; padding: .5rem 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+.eingabe input { font-size: 1.6rem; min-height: 4rem; }
+.tippen button { margin-top: .9rem; width: 100%; min-height: 4rem; font-size: 1.2rem; }
+.loesung { background: var(--gut-flaeche); border: 2px solid var(--gut); border-radius: .9rem; padding: .7rem 1.2rem; margin: 1rem 0; overflow-wrap: anywhere; }
 .loesung p { margin: .2rem 0; }
 .aufgabe { font-size: 1.2em; }
+.beamer .aufgabe { font-size: 1.6em; }
 .rechts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; overflow-wrap: anywhere; }
-.beamer .gross { font-size: 2em; }
-.beamer .bild { max-height: 56vh; margin: 1rem 0; }
+.beamer .gross { font-size: 2.4em; }
+.beamer .bild { max-height: 54vh; margin: 0; border-radius: .6em; }
 @media (min-width: 60rem) {
-  .beamer .mit-bild { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; align-items: center; }
+  .beamer .mit-bild { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; align-items: stretch; }
+  .beamer .mit-bild .bild { align-self: start; justify-self: center; }
+  .beamer .mit-bild .loesung { align-self: start; margin: 0; }
   .beamer .mit-bild .antworten { grid-template-columns: 1fr; }
+  .beamer .mit-bild .antwort { font-size: 1.2em; }
 }
 
 /* Frageneditor */
-.editor textarea, .editor input[type=text] { font: inherit; padding: .55rem .7rem; border: 2px solid var(--rand); border-radius: .5rem; width: 100%; color: inherit; background: #fff; }
+.editor textarea, .editor input[type=text] { font: inherit; padding: .6rem .8rem; border: 2px solid var(--rand); border-radius: .6rem; width: 100%; color: inherit; background: var(--feld); }
 .editor textarea { resize: vertical; }
-.editor label.feld, .editor .feldname { display: block; margin: 1rem 0 .3rem; font-weight: 600; }
-.editor fieldset { border: 0; margin: 1rem 0 0; padding: 0; min-width: 0; }
+.editor label.feld, .editor .feldname { display: block; margin: 1.1rem 0 .35rem; font-weight: 600; }
+.editor fieldset { border: 0; margin: 1.2rem 0 0; padding: 0; min-width: 0; }
 .editor legend { padding: 0; margin-bottom: .3rem; font-weight: 600; }
-.editor select { font: inherit; min-height: 2.75rem; padding: .3rem .6rem; border: 2px solid var(--rand); border-radius: .5rem; background: #fff; color: inherit; max-width: 100%; }
+.editor select { font: inherit; min-height: 2.75rem; padding: .3rem .6rem; border: 2px solid var(--rand); border-radius: .6rem; background: var(--feld); color: inherit; max-width: 100%; }
 .editor input[type=checkbox], .editor input[type=radio] { width: 1.5rem; height: 1.5rem; margin: 0; flex: none; accent-color: var(--gut); }
 .editor .frage-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .editor .frage-kopf h2 { margin: 0 auto 0 0; }
 .editor .karte.falsch { border: 2px solid var(--schlecht); }
-.antwortzeile { display: flex; align-items: center; gap: .6rem; margin: .4rem 0; }
+.antwortzeile { display: flex; align-items: center; gap: .7rem; margin: .5rem 0; }
 .antwortzeile .marke { background: var(--farbe); color: #fff; }
+.editor .antwortzeile:has(input[type=checkbox]:checked) input[type=text] { border-color: var(--gut); background: var(--gut-flaeche); }
 .editor .wahl { display: flex; align-items: center; gap: .6rem; margin: 0; min-height: 2.6rem; font-weight: 400; }
 .zahlen { display: grid; gap: 0 1rem; grid-template-columns: 2fr 1fr; }
+.zahlen.gleich { grid-template-columns: 1fr 1fr; }
+.zahlen select { width: 100%; }
 .editor .bild { margin: .5rem 0; max-height: 16rem; border: 1px solid var(--rand); }
 .speicherleiste { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; padding: .8rem 0; background: var(--grund); border-top: 1px solid var(--rand); }
 .speicherleiste p { margin: 0; flex: 1; min-width: 12rem; }
 .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-offset: 2px; }
+input[type=file]:focus-visible + .knopf { outline: 3px solid var(--fokus); outline-offset: 2px; }
 .bildknoepfe { display: flex; flex-wrap: wrap; gap: .6rem; position: relative; }
+.bildknoepfe label { margin: 0; }
+/* Leiste, Liste der Fragen links, die gewählte Frage rechts */
+.speicherkopf { position: sticky; top: 0; z-index: 3; }
+.speicherkopf .name { line-height: 1.25; flex: 0 1 auto; }
+.speicherkopf .name small { display: block; font-weight: 400; font-size: .85rem; }
+.speicherkopf p { margin: 0; flex: 0 1 auto; max-width: 34rem; text-align: right; font-size: .95rem; color: inherit; }
+.speicherkopf p.fehler { background: var(--warnung); color: var(--warnung-text); border-radius: .5rem; padding: .35rem .8rem; text-align: left; }
+.speicherkopf p.fehler a { color: inherit; text-decoration: underline; padding: 0; }
+.umschalter { display: flex; margin-bottom: 1rem; }
+.umschalter button { flex: 1; border-radius: 0 .7rem .7rem 0; white-space: nowrap; }
+.umschalter button:first-child { border-radius: .7rem 0 0 .7rem; }
+.umschalter button[aria-pressed=true] { background: var(--haupt); border-color: var(--haupt); color: var(--haupt-text); }
+.fragenliste { list-style: none; margin: .4rem 0 1rem; padding: 0; }
+.listenknopf { display: flex; gap: .7rem; width: 100%; margin: .15rem 0; padding: .6rem .7rem; border-color: transparent; background: none; text-align: left; font-size: .95rem; line-height: 1.35; }
+.listenknopf:hover { background: var(--auswahl); }
+.listenknopf[aria-current=true] { background: var(--karte); border-color: var(--haupt); }
+.listenknopf.falsch { border-color: var(--schlecht); }
+.listenknopf .nr { flex: none; min-width: 1.4em; font-weight: 800; }
+.listenknopf .text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.listenknopf .leise { display: block; font-weight: 400; font-size: .88rem; }
+.seite > button.breit { width: 100%; margin-bottom: .6rem; }
+.bearbeiten .haupt-teil > section { max-width: 52rem; }
+.arten { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; }
+.arten button { min-height: 4.6rem; text-align: left; }
+.arten button .leise { display: block; font-weight: 400; }
+@media (min-width: 56rem) { .bearbeiten > .seite { position: sticky; top: 3.8rem; align-self: start; height: calc(100vh - 3.8rem); overflow-y: auto; } }
+@media (max-width: 55.99rem) { .fragenliste { max-height: 38vh; overflow-y: auto; } .speicherkopf p { flex: 1; text-align: left; } }
+
 /* Zeitlimit und Tempo */
-.mit-uhr { margin-top: .6em; display: flex; justify-content: space-between; align-items: center; gap: 1em; }
+.mit-uhr { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
 .mit-uhr > :first-child { flex: 1; min-width: 0; }
-.uhr { flex: none; width: 2.6em; height: 2.6em; border-radius: 50%; display: grid; place-items: center; font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums;
-  background: radial-gradient(closest-side, var(--karte) 78%, transparent 79%), conic-gradient(var(--uhr, var(--haupt)) var(--rest, 100%), var(--rand) 0); }
+.uhr { flex: none; width: 2.6em; height: 2.6em; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  background: radial-gradient(closest-side, var(--grund) 80%, transparent 81%), conic-gradient(var(--uhr, var(--haupt)) var(--rest, 100%), var(--auswahl) 0); }
 .uhr.knapp { --uhr: var(--schlecht); color: var(--schlecht); }
-.beamer .uhr { font-size: clamp(28px, 3.8vw, 80px); }
+.beamer .uhr { font-size: clamp(28px, 3.8vw, 84px); }
 .davon { font-size: 1rem; font-weight: 600; }
 .zeitfeld { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
 .zeitfeld label { margin: 0; }
 .editor .wahl input[type=checkbox] { width: 1.4rem; height: 1.4rem; flex: none; }
+
 /* Zwischenstand, Siegerehrung und Tabelle */
 .zentriert { text-align: center; }
 .plus { font-size: 1.1rem; }
 .rangliste { list-style: none; padding: 0; margin: 1rem 0; }
-.rangliste li { display: flex; align-items: center; gap: .8em; padding: .45em .8em; margin: 0 0 .4em; background: var(--karte); border: 1px solid var(--rand); border-left: .4em solid var(--medaille, var(--rand)); border-radius: .5em; break-inside: avoid; }
-.rang { font-weight: 800; min-width: 1.8em; }
-.platz1 { --medaille: #e0a800; } .platz2 { --medaille: #9aa7b5; } .platz3 { --medaille: #c07a3e; }
-.podest { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: .5em; max-width: 44em; margin: 1.5em auto; text-align: center; }
+.rangliste li { display: flex; align-items: center; gap: .8em; padding: .5em 0; border-bottom: 1px solid var(--rand); break-inside: avoid; }
+.rang { flex: none; display: grid; place-items: center; min-width: 2em; height: 2em; border-radius: 1em; font-weight: 800; background: var(--medaille, var(--flaeche)); }
+.seite .rang { background: var(--medaille, var(--karte)); }
+.platz1 { --medaille: var(--gold); } .platz2 { --medaille: var(--silber); } .platz3 { --medaille: var(--bronze); }
+.platz1 .rang, .platz2 .rang, .platz3 .rang { color: #1b2736; }
+.staende { flex: 1; display: flex; flex-direction: column; list-style: none; padding: 0; margin: 0; max-height: 62vh; }
+.staende li { flex: 1; display: grid; grid-template-columns: auto minmax(0, 6.5em) minmax(0, 1fr) 6em; align-items: center; gap: .8em; font-size: 1.3em; font-weight: 600; }
+.staende .text { line-height: 1.1; }
+.staende .spur { height: 1.2em; border-radius: .35em; background: var(--flaeche); }
+.staende .spur span { border-radius: .35em; opacity: .55; }
+.staende .platz1 .spur span { opacity: 1; }
+.staende strong { text-align: right; white-space: nowrap; }
+.podest { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: .5em; width: 100%; max-width: 44em; margin: 1.5em auto; text-align: center; }
 .stufe { min-width: 0; }
 .geehrte { font-weight: 700; font-size: 1.2em; padding: .4em .2em; overflow-wrap: anywhere; }
 .geehrte.viele { font-size: .8em; }
-.sockel { display: flex; flex-direction: column; justify-content: center; align-items: center; background: var(--medaille); color: #17263a; border-radius: .5em .5em 0 0; font-weight: 700; min-height: 3.5em; }
-.sockel .rang { font-size: 1.6em; line-height: 1.1; min-width: 0; }
+.sockel { display: flex; flex-direction: column; justify-content: center; align-items: center; background: var(--medaille); color: #1b2736; border-radius: .6em .6em 0 0; font-weight: 700; min-height: 3.5em; }
+.sockel .rang { background: none; font-size: 1.6em; line-height: 1.1; min-width: 0; height: auto; }
 .stufe.platz1 .sockel { min-height: 8em; } .stufe.platz2 .sockel { min-height: 5.5em; }
-.beamer .podest { font-size: 1.2em; min-height: 66vh; }
-.beamer .rangliste li { font-size: 1.15em; }
+.beamer .podest { font-size: 1.2em; width: 92vw; min-height: 66vh; margin: auto auto 0 !important; }
+.beamer .rangliste li { font-size: 1.1em; }
 .beamer .rangliste.lang li { font-size: .85em; padding-block: .35em; }
-@media (min-width: 60rem) { .beamer .rangliste.lang { columns: 2; column-gap: 1em; } }
-@media (min-width: 90rem) { .beamer .rangliste.lang { columns: 3; column-gap: 1em; } }
-.bildknoepfe label { margin: 0; }
+.beamer .rangliste { margin-top: 0; }
+@media (min-width: 60rem) {
+  .beamer .rangliste.lang { columns: 2; column-gap: 2em; }
+  .beamer .rangliste.voll { columns: 3; }
+  .beamer .rangliste.voll li { font-size: .72em; }
+}
+
 /* Üben nach dem Quiz */
-.uebenwahl { display: grid; gap: .7rem; max-width: 26rem; margin: 1.5rem auto 0; text-align: center; }
+.uebenwahl { display: grid; gap: .7rem; width: 100%; max-width: 26rem; margin: 1.5rem auto 0; text-align: center; }
 .uebenwahl button { min-height: 3.6rem; }
-.schueler .kopf strong { margin-left: auto; }
 
 /* Fragen der Klasse und Fragenpool */
 .editor h3 { font-size: 1.15rem; margin: 0 auto 0 0; }
 .karte > h2:first-child { margin-top: 0; }
-.klein-qr { width: 11rem; min-width: 0; }
+.einreichcode { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; }
+.klein-qr { width: 11rem; border: 1px solid var(--rand); }
 .angaben { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
 .angaben p { grid-column: 1 / -1; }
 .pool li { flex-wrap: wrap; }
@@ -161,37 +356,26 @@ input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-of
 .zuordnung { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
 .zuordnung select { width: 100%; }
 .speicherleiste:has(> p:empty:only-child) { display: none; }
-/* Quiz-Auswahl */
-.nebenbei { display: flex; flex-wrap: wrap; gap: 0 1.1rem; margin-top: .1rem; }
-.textknopf { display: inline-flex; align-items: center; white-space: nowrap; min-height: 2.2rem; padding: .3rem 0; border: 0; background: none; font: inherit; font-size: .9rem; font-weight: 600; color: #1f5fbf; text-decoration: underline; cursor: pointer; }
-.dateiwahl { position: relative; }
-.dateiwahl label { margin: 0; }
-.filter { display: flex; flex-wrap: wrap; gap: 1rem; }
-.filter > div { flex: 1 1 12rem; }
-.filter label { display: block; margin: 0 0 .3rem; }
-.filter select { font: inherit; width: 100%; min-height: 2.75rem; padding: .3rem .6rem; border: 2px solid var(--rand); border-radius: .5rem; background: #fff; color: inherit; }
-.zahlen.gleich { grid-template-columns: 1fr 1fr; }
-.liste li > :first-child { min-width: 0; overflow-wrap: anywhere; }
 
 /* Auswertung für die Lehrkraft */
 .auswertung ol { list-style: none; margin: 0; padding: 0; }
-.auswertung li { padding: .8rem 1rem; margin: .5rem 0; background: var(--karte); border: 1px solid var(--rand); border-radius: .7rem; }
+.auswertung li { padding: .9rem 0; border-bottom: 1px solid var(--rand); }
 .auswertung li p { margin: .3rem 0 0; overflow-wrap: anywhere; }
 .auswertung-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .auswertung-kopf > strong { white-space: nowrap; }
-.quote { height: .6rem; margin: .5rem 0; border-radius: 4px; background: #dfe6ee; overflow: hidden; }
-.quote span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #1f5fbf; }
+.quote { height: .6rem; margin: .5rem 0; border-radius: 4px; background: var(--auswahl); overflow: hidden; }
+.quote span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--haupt); }
 
 /* Quiz als Text */
-.editor .frage-kopf h1 { margin-right: auto; }
-.editor #quiztext { font-family: ui-monospace, Consolas, monospace; font-size: 1rem; line-height: 1.5; }
-.muster { gap: .5rem; margin: .3rem 0 1rem; }
+.editor #quiztext { font-family: ui-monospace, Consolas, monospace; font-size: 1rem; line-height: 1.5; min-height: calc(100vh - 15rem); }
+.textseite .umschalter { margin: 0 auto 0 0; }
 .pruefung ol { margin: .5rem 0; padding-left: 1.6rem; }
-.pruefung li { margin: .4rem 0; overflow-wrap: anywhere; }
-.pruefung li .leise { display: block; }
+.pruefung li { margin: .7rem 0; overflow-wrap: anywhere; font-weight: 600; }
+.pruefung li .leise { display: block; font-weight: 400; }
 .pruefung p { margin: .3rem 0; }
+.pruefung > .haken { font-size: 1.2rem; }
 summary { font-weight: 600; cursor: pointer; }
-.regeln { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1.2rem; }
-.regeln dt { font-family: ui-monospace, Consolas, monospace; font-size: .95rem; }
+.textseite .seite details { margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1px solid var(--rand); }
+.regeln { display: grid; grid-template-columns: minmax(0, 10rem) 1fr; gap: .4rem 1rem; font-size: .95rem; }
+.regeln dt { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; overflow-wrap: anywhere; }
 .regeln dd { margin: 0; }
-@media (max-width: 34rem) { .regeln { grid-template-columns: 1fr; gap: 0; } .regeln dd { margin-bottom: .6rem; } }

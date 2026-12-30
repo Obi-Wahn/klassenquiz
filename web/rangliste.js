@@ -4,12 +4,24 @@
 // Mit fragen steht zusätzlich „x von y richtig“ dabei.
 function tabelle(liste, fragen) {
   if (!liste || !liste.length) return false;
-  return el("ol", { class: "rangliste" + (liste.length > 10 ? " lang" : "") }, liste.map((r) =>
+  return el("ol", { class: "rangliste" + (liste.length > 10 ? " lang" : "") + (liste.length > 16 ? " voll" : "") }, liste.map((r) =>
     el("li", { class: r.punkte ? "platz" + r.platz : "" },
-      el("span", { class: "rang" }, r.platz + "."),
+      el("span", { class: "rang" }, r.platz),
       el("span", { class: "text" }, r.name),
       fragen && el("span", { class: "leise" }, r.richtig + " von " + fragen + " richtig"),
       el("strong", {}, mehrzahl(r.punkte, "Punkt", "Punkte")))));
+}
+
+// Zwischenstand am Beamer: Balken im Verhältnis zum ersten Platz
+function staende(liste) {
+  const meiste = Math.max(1, ...liste.map((r) => r.punkte));
+  return el("ol", { class: "staende" }, liste.map((r) => {
+    const balken = el("span");
+    balken.style.width = (100 * r.punkte) / meiste + "%";
+    return el("li", { class: r.punkte ? "platz" + r.platz : "" }, el("span", { class: "rang" }, r.platz),
+      el("span", { class: "text" }, r.name), el("span", { class: "spur", "aria-hidden": "true" }, balken),
+      el("strong", {}, mehrzahl(r.punkte, "Punkt", "Punkte")));
+  }));
 }
 
 // Podest mit den schon gezeigten Plätzen: 2 links, 1 in der Mitte, 3 rechts

@@ -103,7 +103,7 @@ function einreichen() {
       } }, "Einreichen öffnen"))];
   }
   return [el("h2", {}, "Einreichen ist offen" + (zuordnung(stand) ? ": " + zuordnung(stand) : "")),
-    el("div", { class: "einladung" },
+    el("div", { class: "einreichcode" },
       el("img", { class: "qr klein-qr", src: "/api/qr.svg?einreichen&code=" + stand.code, alt: "QR-Code zum Einreichen" }),
       el("div", {}, el("p", { class: "adresse" }, stand.adresse.replace(/^http:\/\//, "")),
         el("p", {}, "Code ", el("strong", { class: "code" }, stand.code)))),
@@ -191,7 +191,7 @@ function poolknoepfe(p) {
 
 (async () => {
   if (!(await laden())) return;
-  zeigen(el("header", { class: "kopf" }, el("a", { href: "/lehrkraft", class: "knopf klein" }, "← Zur Quiz-Auswahl")),
+  zeigen(leiste("Fragen der Klasse"),
     el("h1", {}, "Fragen der Klasse"), oben, neueFragen, pruefliste, poolbereich,
     el("div", { class: "speicherleiste" }, status));
   zeichnen();

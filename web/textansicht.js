@@ -4,7 +4,7 @@
 
 let textmodus = false;
 const textbox = el("textarea", { id: "quiztext", rows: 24, spellcheck: "true", placeholder: "Titel: Mein Quiz\n\nFrage: Wie heißt die Hauptstadt von Frankreich?\n+ Paris\n- Lyon", oninput: () => { merken(); bald(); } });
-const pruefergebnis = el("section", { class: "karte pruefung", role: "status", "aria-label": "Erkannte Fragen" });
+const pruefergebnis = el("section", { class: "pruefung", role: "status", "aria-label": "Erkannte Fragen" });
 
 const muster = {
   auswahl: "Frage: Wie heißt die Hauptstadt von Frankreich?\n+ Paris\n- Lyon\n- Marseille\n- Nizza",
@@ -67,6 +67,7 @@ async function zuDenFeldern() {
   } catch (e) { return melden(e.knoten || e.message, true); }
   textmodus = false;
   fehlerFrage = null;
+  aktiv = quiz.fragen[0] || "quiz";
   aufbauen();
   if (geaendert) melden("Noch nicht gespeichert.");
 }
@@ -89,12 +90,14 @@ async function pruefen() {
   }
   if (nr !== pruefung) return;
   const { fragen } = inhalt.quiz;
+  Object.assign(quiz, { titel: inhalt.quiz.titel, fach: inhalt.quiz.fach, klasse: inhalt.quiz.klasse }); // für die Leiste oben
+  listeZeichnen();
   pruefergebnis.replaceChildren(
     fragen.length ? el("p", { class: "haken" }, "✓ " + mehrzahl(fragen.length, "Frage", "Fragen") + " erkannt")
       : el("p", { class: "leise" }, "Hier erscheinen die erkannten Fragen."),
     el("ol", {}, fragen.map((f) => el("li", {}, f.text,
       el("span", { class: "leise" }, arten[artVon(f)] + ": " + loesungKurz(f))))),
-    ...inhalt.hinweise.map((h) => el("p", { class: "leise" }, h + " In der Ansicht mit Feldern kannst du die Datei auswählen.")));
+    ...inhalt.hinweise.map((h) => el("p", { class: "leise" }, h + " In der Ansicht „Einzeln“ kannst du die Datei auswählen.")));
 }
 
 function zurZeile(nr) {
@@ -134,26 +137,26 @@ function textLaden() {
 
 function textansicht() {
   const regel = (zeichen, text) => [el("dt", {}, zeichen), el("dd", {}, text)];
+  const wahl = el("select", { "aria-label": "Muster anhängen", onchange: () => { const art = wahl.value; wahl.value = ""; if (art) einfuegen(art); } },
+    el("option", { value: "" }, "Muster anhängen …"), Object.entries(arten).map(([art, name]) => el("option", { value: art }, name)));
   return [
-    el("p", {}, "Eine Leerzeile trennt die Fragen. Du kannst hier auch Text aus einem anderen Programm einfügen."),
-    el("details", { class: "karte" }, el("summary", {}, "So schreibst du die Fragen"),
-      el("dl", { class: "regeln" },
-        regel("+ Paris", "richtige Antwort"), regel("- Lyon", "falsche Antwort"),
-        regel("Wahr", "oder „Falsch“, wenn die Frage eine Aussage ist"),
-        regel("Schätzen: 330 m ± 20", "Schätzfrage. Einheit und erlaubte Abweichung sind freiwillig"),
-        regel("Lösung: Seine", "Antwort eintippen. Jede weitere Zeile „Lösung:“ gilt auch"),
-        regel("1. Karl der Große", "Reihenfolge, die Nummern sind die Lösung"),
-        regel("Italien = Rom", "Zuordnen, ein Paar je Zeile"),
-        regel("Zeit: 30", "Zeitlimit in Sekunden für diese Frage, vor der ersten Frage für das ganze Quiz"),
-        regel("# Notiz", "sieht die Klasse nicht")),
-      el("p", { class: "leise" }, "„Frage:“ darf fehlen, wenn eine Leerzeile davorsteht. Oben gehen „Titel:“, „Fach:“ und „Klasse:“.")),
-    el("p", { class: "feldname" }, "Muster anhängen"),
-    el("div", { class: "aktionen muster" }, Object.entries(arten).map(([art, name]) =>
-      el("button", { type: "button", class: "klein", onclick: () => einfuegen(art) }, "＋ " + name))),
-    el("label", { class: "feld", for: "quiztext" }, "Quiz als Text"), textbox,
-    pruefergebnis,
-    el("div", { class: "aktionen" }, el("button", { type: "button", onclick: textKopieren }, "Text kopieren"),
-      el("button", { type: "button", onclick: textLaden }, "Als Textdatei herunterladen")),
-    el("p", { class: "leise" }, "Bilder und Töne stehen im Text nur mit Namen. Mit „Exportieren“ auf der Seite „Quiz auswählen“ sind sie dabei."),
+    el("section", { class: "haupt-teil" },
+      el("div", { class: "titelzeile" }, umschalter(), wahl,
+        el("button", { type: "button", onclick: textKopieren }, "Kopieren"),
+        el("button", { type: "button", onclick: textLaden }, "Herunterladen")),
+      el("label", { class: "feld", for: "quiztext" }, "Eine Leerzeile trennt die Fragen. Text aus einem anderen Programm lässt sich hier einfügen."), textbox,
+      el("p", { class: "leise" }, "Bilder und Töne stehen im Text nur mit Namen. Mit „Exportieren“ auf der Seite „Quizze“ sind sie dabei.")),
+    el("aside", { class: "seite" }, pruefergebnis,
+      el("details", { open: true }, el("summary", {}, "So schreibst du die Fragen"),
+        el("dl", { class: "regeln" },
+          regel("+ Paris", "richtige Antwort"), regel("- Lyon", "falsche Antwort"),
+          regel("Wahr", "oder „Falsch“, wenn die Frage eine Aussage ist"),
+          regel("Schätzen: 330 m ± 20", "Schätzfrage. Einheit und erlaubte Abweichung sind freiwillig"),
+          regel("Lösung: Seine", "Antwort eintippen. Jede weitere Zeile „Lösung:“ gilt auch"),
+          regel("1. Karl der Große", "Reihenfolge, die Nummern sind die Lösung"),
+          regel("Italien = Rom", "Zuordnen, ein Paar je Zeile"),
+          regel("Zeit: 30", "Zeitlimit in Sekunden für diese Frage, vor der ersten Frage für das ganze Quiz"),
+          regel("# Notiz", "sieht die Klasse nicht")),
+        el("p", { class: "leise" }, "„Frage:“ darf fehlen, wenn eine Leerzeile davorsteht. Oben gehen „Titel:“, „Fach:“ und „Klasse:“."))),
   ];
 }

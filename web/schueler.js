@@ -53,7 +53,7 @@ function zeichnen(fehler) {
 }
 
 function kopf(a) {
-  return el("header", { class: "kopf" }, el("span", {}, a.titel), el("strong", {}, a.name),
+  return el("header", { class: "kopf" }, el("span", {}, a.frage ? zaehler(a) : a.titel), el("strong", { class: "schub" }, a.name), modusKnopf(),
     a.ueben && a.frage && el("button", { class: "klein", onclick: uebe("schluss") }, "Üben beenden"));
 }
 
@@ -66,7 +66,7 @@ function beitreten() {
   const feldCode = el("input", { id: "code", inputmode: "numeric", autocomplete: "off", maxlength: 6, required: true, value: code });
   const feldName = el("input", { id: "name", autocomplete: "off", autocapitalize: "words", spellcheck: "false", maxlength: 20, required: true });
   const knopf = el("button", { class: "haupt" }, "Mitmachen");
-  zeigen(el("form", {
+  zeigen(el("header", { class: "kopf" }, el("span", { class: "name" }, "Klassenquiz"), el("span", { class: "schub" }), modusKnopf()), el("form", {
     class: "karte", onsubmit: async (e) => {
       e.preventDefault();
       knopf.disabled = true;
@@ -89,6 +89,13 @@ function beitreten() {
   (code ? feldName : feldCode).focus();
 }
 
+function fragenkopf(a) {
+  const f = a.frage;
+  return el("div", { class: "frageanfang" },
+    !a.ueben && fortschritt(f.nr, f.von),
+    el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)));
+}
+
 function tippen(a, fehler) {
   const f = a.frage;
   const gesendet = a.eingabe || "";
@@ -103,14 +110,13 @@ function tippen(a, fehler) {
   });
   pruefen();
   zeigen(kopf(a),
-    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
-    el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
+    el("section", { class: "frageseite" }, fragenkopf(a), bildZurFrage(f), tonZurFrage(f),
     el("form", { class: "tippen", onsubmit: (e) => { e.preventDefault(); if (!knopf.disabled) abschicken(f.nr, [], entwurf); } },
       el("div", { class: "eingabe" }, feld, f.einheit && el("span", {}, f.einheit)), knopf),
     fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
       : el("p", { class: "status", role: "status" }, gesendet
         ? "Angekommen: " + gesendet + (f.einheit ? " " + f.einheit : "") + ". Du kannst deine Antwort noch ändern." + letzteZaehlt(a)
-        : aufgabe(f)));
+        : aufgabe(f))));
 }
 
 function ordnen(a, fehler) {
@@ -119,14 +125,13 @@ function ordnen(a, fehler) {
   const fertig = ordnenFertig(f, auswahl);
   const angekommen = gesendet.length > 0 && gesendet.join() === ordnenWahl(f, auswahl).join();
   zeigen(kopf(a),
-    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
-    el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
+    el("section", { class: "frageseite" }, fragenkopf(a), bildZurFrage(f), tonZurFrage(f),
     ordnenAntwort(f, auswahl, () => zeichnen()),
     el("button", { class: "haupt", disabled: !fertig || angekommen, onclick: () => abschicken(f.nr, ordnenWahl(f, auswahl)) },
       gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
     fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
       : el("p", { class: "status", role: "status" }, angekommen ? "Antwort ist angekommen. Du kannst sie noch ändern: Tippe an, was nicht passt." + letzteZaehlt(a)
-        : gesendet.length ? "Deine Änderung ist noch nicht abgeschickt." : fertig ? "Passt alles? Dann schick die Antwort ab." : aufgabe(f)));
+        : gesendet.length ? "Deine Änderung ist noch nicht abgeschickt." : fertig ? "Passt alles? Dann schick die Antwort ab." : aufgabe(f))));
 }
 
 function frage(a, fehler) {
@@ -139,23 +144,23 @@ function frage(a, fehler) {
   const unveraendert = gesendet.length > 0 && gesendet.join() === auswahl.slice().sort().join();
   const knoepfe = f.antworten.map((text, i) => el("button", {
     type: "button",
-    class: "antwort farbe" + i + (gewaehlt.includes(i) ? " gewaehlt" : gewaehlt.length && !mehrere ? " blass" : ""),
+    class: "antwort farbe" + i + (gewaehlt.includes(i) ? " gewaehlt" : ""),
     "aria-pressed": String(gewaehlt.includes(i)),
     onclick: () => {
       if (!mehrere) return abschicken(f.nr, [i]);
       auswahl = auswahl.includes(i) ? auswahl.filter((x) => x !== i) : auswahl.concat(i);
       zeichnen();
     },
-  }, el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text)));
+  }, el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text),
+    gesendet.includes(i) && gewaehlt.includes(i) && el("span", { class: "ergebnis klein" }, "✓ gewählt")));
   let status = mehrere ? "Hier sind mehrere Antworten richtig." : "Tippe auf deine Antwort.";
   if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern." + letzteZaehlt(a);
   zeigen(kopf(a),
-    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
-    el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
-    el("div", { class: "antworten" + (f.typ === "wahr-falsch" ? " zwei" : "") }, knoepfe),
+    el("section", { class: "frageseite" }, fragenkopf(a), bildZurFrage(f), tonZurFrage(f),
+    el("div", { class: "antworten n" + f.antworten.length }, knoepfe),
     mehrere && el("button", { class: "haupt", disabled: !auswahl.length || unveraendert, onclick: () => abschicken(f.nr, auswahl) },
       gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
-    fehler ? el("p", { class: "fehler", role: "alert" }, fehler) : el("p", { class: "status", role: "status" }, status));
+    fehler ? el("p", { class: "fehler", role: "alert" }, fehler) : el("p", { class: "status", role: "status" }, status)));
 }
 
 // Für das Tempo zählt die Zeit bis zur letzten Änderung. Bei „am nächsten dran“ zählt Tempo nicht.
@@ -191,18 +196,18 @@ function aufloesung(a, fehler) {
     : a.warRichtig ? "Richtig!"
     : zumOrdnen(f) && ordnenStellen(f, meine) ? "Teilweise richtig: " + ordnenStellen(f, meine) + " von " + f.folge.length
     : "Leider falsch";
-  zeigen(kopf(a), a.ueben && zaehler(a),
-    el("section", { class: "urteil " + (a.warRichtig || a.plus || zumOrdnen(f) && ordnenStellen(f, meine) ? "gut" : "schlecht"), role: "status" }, titel,
+  zeigen(kopf(a), el("section", { class: "frageseite" },
+    el("div", { class: "urteil " + (a.warRichtig || a.plus || zumOrdnen(f) && ordnenStellen(f, meine) ? "gut" : "schlecht"), role: "status" }, titel,
       a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte")),
       a.plusTempo && el("div", { class: "davon" }, "davon " + a.plusTempo + " für dein Tempo")),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
     zumOrdnen(f) ? ordnenAufloesung(f, meine)
     : zumTippen(f) ? el("div", {}, loesung(f), a.eingabe && el("p", {}, "Deine Antwort: ", el("strong", {}, a.eingabe + (f.einheit ? " " + f.einheit : ""))))
-    : el("ol", { class: "antworten" }, f.antworten.map((text, i) => {
+    : el("ol", { class: "antworten n" + f.antworten.length }, f.antworten.map((text, i) => {
       const richtig = f.richtig.includes(i);
       return el("li", { class: "antwort farbe" + i + (richtig ? " richtig" : " falsch") },
         el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text),
         el("span", { class: "ergebnis" }, richtig && el("span", { class: "haken" }, "✓ richtig"), meine.includes(i) && " deine Antwort"));
     })),
-    uebenWeiter(a, fehler));
+    uebenWeiter(a, fehler)));
 }
