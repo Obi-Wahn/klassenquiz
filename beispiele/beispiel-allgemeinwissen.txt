@@ -1,0 +1,31 @@
+# So sieht eine Quiz-Datei aus. Zeilen mit # sind Notizen und erscheinen nicht im Quiz.
+#   +  steht vor einer richtigen Antwort
+#   -  steht vor einer falschen Antwort (2 bis 6 Antworten je Frage)
+# Bei Wahr/Falsch steht unter der Frage nur die Lösung: Wahr oder Falsch.
+
+Titel: Beispiel: Allgemeinwissen
+
+Frage: Wie heißt die Hauptstadt von Australien?
+- Sydney
+- Melbourne
++ Canberra
+- Perth
+
+Frage: Ein Tag auf der Venus dauert länger als ein Jahr auf der Venus.
+Wahr
+
+# Bei mehreren richtigen Antworten dürfen die Schüler mehrere auswählen.
+Frage: Welche dieser Zahlen sind Primzahlen?
++ 2
+- 9
++ 11
+- 21
+
+Frage: Spinnen sind Insekten.
+Falsch
+
+Frage: Welches Gas hat den größten Anteil an der Luft?
+- Sauerstoff
++ Stickstoff
+- Kohlenstoffdioxid
+- Wasserstoff

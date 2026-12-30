@@ -1,0 +1,516 @@
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"rsc.io/qr"
+)
+
+//go:embed web
+var webDateien embed.FS
+
+const (
+	keksLehrkraft   = "klassenquiz_lehrkraft"
+	keksSchueler    = "klassenquiz_schueler"
+	maxFehlversuche = 5
+	sperrzeit       = 30 * time.Second
+)
+
+type versuche struct {
+	anzahl int
+	bis    time.Time
+}
+
+type Server struct {
+	quizOrdner      string
+	pin             *pinSpeicher
+	port            int
+	festeAdresse    string
+	startschluessel string
+
+	mu          sync.Mutex
+	spiel       *Spiel                 // nil, solange kein Quiz läuft
+	hoerer      map[chan struct{}]bool // offene Live-Verbindungen
+	sitzungen   map[string]string      // Token der Lehrkraft -> Kennung der PIN
+	fehlversuch map[string]*versuche   // je IP-Adresse
+}
+
+func neuerServer(quizOrdner string, pin *pinSpeicher, port int, adresse string) *Server {
+	return &Server{quizOrdner: quizOrdner, pin: pin, port: port, festeAdresse: adresse,
+		startschluessel: zufallsText(), hoerer: map[chan struct{}]bool{},
+		sitzungen: map[string]string{}, fehlversuch: map[string]*versuche{}}
+}
+
+func (s *Server) routen() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/schueler", http.StatusFound)
+	})
+	for pfad, datei := range map[string]string{
+		"/schueler": "schueler.html", "/lehrkraft": "lehrkraft.html", "/beamer": "beamer.html",
+		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/symbol.svg": "symbol.svg",
+	} {
+		mux.HandleFunc("GET "+pfad, statisch(datei))
+	}
+	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, r *http.Request) {
+		antworten(w, http.StatusOK, map[string]any{"name": "Klassenquiz", "version": version})
+	})
+	mux.HandleFunc("GET /api/qr.svg", s.qrCode)
+
+	mux.HandleFunc("GET /api/schueler/live", s.schuelerLive)
+	mux.HandleFunc("POST /api/schueler/beitreten", s.beitreten)
+	mux.HandleFunc("POST /api/schueler/antwort", s.antwort)
+	mux.HandleFunc("GET /api/beamer/live", s.beamerLive)
+	mux.HandleFunc("GET /api/lehrkraft/live", s.lehrkraftLive)
+	mux.HandleFunc("POST /api/lehrkraft/anmelden", s.anmelden)
+	mux.HandleFunc("POST /api/lehrkraft/abmelden", s.nurLehrkraft(s.abmelden))
+	mux.HandleFunc("POST /api/lehrkraft/start", s.nurLehrkraft(s.start))
+	mux.HandleFunc("POST /api/lehrkraft/weiter", s.nurLehrkraft(s.weiter))
+	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
+	mux.HandleFunc("POST /api/lehrkraft/entfernen", s.nurLehrkraft(s.entfernen))
+
+	// Fremde Websites dürfen im Browser der Lehrkraft nichts auslösen
+	geschuetzt := http.NewCrossOriginProtection().Handler(mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		geschuetzt.ServeHTTP(w, r)
+	})
+}
+
+// Feste Inhaltstypen: Windows liest sie sonst aus der Registry, und dort stehen teils falsche.
+var inhaltstypen = map[string]string{"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
+	"js": "text/javascript; charset=utf-8", "svg": "image/svg+xml"}
+
+func statisch(datei string) http.HandlerFunc {
+	inhalt, err := webDateien.ReadFile("web/" + datei)
+	if err != nil {
+		panic(err)
+	}
+	typ := inhaltstypen[datei[strings.LastIndex(datei, ".")+1:]]
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", typ)
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Write(inhalt)
+	}
+}
+
+func antworten(w http.ResponseWriter, status int, daten any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(daten)
+}
+
+func ablehnen(w http.ResponseWriter, status int, text string) {
+	antworten(w, status, map[string]string{"fehler": text})
+}
+
+func lesen(w http.ResponseWriter, r *http.Request, ziel any) bool {
+	if err := json.NewDecoder(r.Body).Decode(ziel); err != nil {
+		ablehnen(w, http.StatusBadRequest, "Die Anfrage war nicht lesbar.")
+		return false
+	}
+	return true
+}
+
+func keks(r *http.Request, name string) string {
+	if c, err := r.Cookie(name); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+func keksSetzen(w http.ResponseWriter, name, wert string) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: wert, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+}
+
+// ---------- Adresse und QR-Code ----------
+
+func (s *Server) netzAdresse() string {
+	if s.festeAdresse != "" {
+		return s.festeAdresse
+	}
+	return lanAdresse()
+}
+
+// basis ist die Adresse, unter der die Klasse das Quiz erreicht. Hat die Lehrkraft die Seite selbst
+// über das Netz geöffnet, gilt deren Adresse. Mit „localhost“ könnten andere Geräte nichts anfangen.
+func (s *Server) basis(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.Host)
+	if err != nil {
+		host = strings.Trim(r.Host, "[]")
+	}
+	ip := net.ParseIP(host)
+	lokal := host == "" || strings.EqualFold(host, "localhost") || (ip != nil && ip.IsLoopback())
+	if s.festeAdresse != "" || lokal {
+		if netz := s.netzAdresse(); netz != "" {
+			return "http://" + net.JoinHostPort(netz, strconv.Itoa(s.port))
+		}
+	}
+	return "http://" + r.Host
+}
+
+func (s *Server) qrCode(w http.ResponseWriter, r *http.Request) {
+	ziel := s.basis(r) + "/schueler"
+	if code := r.URL.Query().Get("code"); code != "" {
+		ziel += "?code=" + url.QueryEscape(code)
+	}
+	bild, err := qr.Encode(ziel, qr.M)
+	if err != nil {
+		ablehnen(w, http.StatusBadRequest, "Der QR-Code ließ sich nicht erzeugen.")
+		return
+	}
+	const rand = 4
+	var pfad strings.Builder
+	for y := range bild.Size {
+		for x := range bild.Size {
+			if bild.Black(x, y) {
+				fmt.Fprintf(&pfad, "M%d %dh1v1h-1z", x+rand, y+rand)
+			}
+		}
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "no-store")
+	n := bild.Size + 2*rand
+	fmt.Fprintf(w, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h%dv%dH0z"/><path d="%s"/></svg>`, n, n, n, n, pfad.String())
+}
+
+// ---------- Live-Verbindungen (Server-Sent Events) ----------
+
+// melden weckt alle Live-Verbindungen. Nur mit gehaltener Sperre aufrufen.
+func (s *Server) melden() {
+	for h := range s.hoerer {
+		select {
+		case h <- struct{}{}:
+		default: // ist schon geweckt
+		}
+	}
+}
+
+const (
+	pulsAbstand  = 10 * time.Second
+	schreibfrist = 15 * time.Second
+)
+
+// live schickt die Ansicht sofort und danach immer, wenn sie sich geändert hat.
+// bauen läuft mit gehaltener Sperre.
+func (s *Server) live(w http.ResponseWriter, r *http.Request, bauen func() ansicht) {
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-store")
+	steuerung := http.NewResponseController(w)
+
+	wecker := make(chan struct{}, 1)
+	s.mu.Lock()
+	s.hoerer[wecker] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.hoerer, wecker)
+		s.mu.Unlock()
+	}()
+
+	puls := time.NewTicker(pulsAbstand)
+	defer puls.Stop()
+	letzte := ""
+	for erstes := true; ; erstes = false {
+		s.mu.Lock()
+		roh, _ := json.Marshal(bauen())
+		s.mu.Unlock()
+		nachricht := "event: puls\ndata: 1\n\n" // daran merken die Geräte, dass die Verbindung lebt
+		neu := string(roh) != letzte
+		if neu {
+			letzte = string(roh)
+			nachricht = "data: " + letzte + "\n\n"
+		}
+		steuerung.SetWriteDeadline(time.Now().Add(schreibfrist))
+		if neu || erstes {
+			if _, err := w.Write([]byte(nachricht)); err != nil || steuerung.Flush() != nil {
+				return
+			}
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-wecker:
+		case <-puls.C:
+			steuerung.SetWriteDeadline(time.Now().Add(schreibfrist))
+			if _, err := w.Write([]byte("event: puls\ndata: 1\n\n")); err != nil || steuerung.Flush() != nil {
+				return
+			}
+		}
+	}
+}
+
+func (s *Server) schuelerLive(w http.ResponseWriter, r *http.Request) {
+	token := keks(r, keksSchueler)
+	s.mu.Lock()
+	var ich *Teilnehmer
+	if s.spiel != nil {
+		ich = s.spiel.nachToken(token)
+	}
+	if ich != nil {
+		ich.verbunden++
+		s.melden()
+	}
+	s.mu.Unlock()
+	if ich != nil {
+		defer func() {
+			s.mu.Lock()
+			ich.verbunden--
+			s.melden()
+			s.mu.Unlock()
+		}()
+	}
+	s.live(w, r, func() ansicht {
+		if s.spiel != nil {
+			if t := s.spiel.nachToken(token); t != nil {
+				return s.spiel.schuelerAnsicht(t)
+			}
+		}
+		return ansicht{Phase: "beitreten"}
+	})
+}
+
+func (s *Server) beamerLive(w http.ResponseWriter, r *http.Request) {
+	basis := s.basis(r)
+	s.live(w, r, func() ansicht {
+		if s.spiel == nil {
+			return ansicht{Phase: "bereit"}
+		}
+		a := s.spiel.beamerAnsicht()
+		a.Adresse = basis + "/schueler"
+		return a
+	})
+}
+
+func (s *Server) lehrkraftLive(w http.ResponseWriter, r *http.Request) {
+	basis := s.basis(r)
+	s.live(w, r, func() ansicht {
+		if !s.angemeldet(r) {
+			return ansicht{Phase: "anmelden"}
+		}
+		if s.spiel == nil {
+			a := ansicht{Phase: "bereit", Ordner: s.quizOrdner}
+			liste, err := quizListe(s.quizOrdner)
+			if err != nil {
+				a.Fehler = "Der Ordner mit den Quizzen ist nicht lesbar: " + err.Error()
+			}
+			a.Quizze = liste
+			return a
+		}
+		a := s.spiel.lehrkraftAnsicht()
+		a.Adresse = basis + "/schueler"
+		return a
+	})
+}
+
+// ---------- Schüler ----------
+
+func (s *Server) beitreten(w http.ResponseWriter, r *http.Request) {
+	var ein struct{ Code, Name string }
+	if !lesen(w, r, &ein) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.spiel == nil {
+		ablehnen(w, http.StatusConflict, "Gerade läuft kein Quiz. Warte, bis deine Lehrkraft eines startet.")
+		return
+	}
+	if strings.Join(strings.Fields(ein.Code), "") != s.spiel.Code {
+		ablehnen(w, http.StatusForbidden, "Dieser Code stimmt nicht. Schau noch einmal nach vorne.")
+		return
+	}
+	// Doppelt getippt oder schon dabei: nicht noch einmal anlegen
+	if s.spiel.nachToken(keks(r, keksSchueler)) == nil {
+		t, err := s.spiel.beitreten(ein.Name)
+		if err != nil {
+			ablehnen(w, http.StatusConflict, err.Error())
+			return
+		}
+		keksSetzen(w, keksSchueler, t.token)
+		s.melden()
+	}
+	antworten(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) antwort(w http.ResponseWriter, r *http.Request) {
+	var ein struct {
+		Frage int
+		Wahl  []int
+	}
+	if !lesen(w, r, &ein) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var t *Teilnehmer
+	if s.spiel != nil {
+		t = s.spiel.nachToken(keks(r, keksSchueler))
+	}
+	if t == nil {
+		ablehnen(w, http.StatusForbidden, "Du bist nicht mehr im Quiz. Tritt bitte neu bei.")
+		return
+	}
+	if err := s.spiel.antworten(t, ein.Frage, ein.Wahl); err != nil {
+		ablehnen(w, http.StatusConflict, err.Error())
+		return
+	}
+	s.melden()
+	antworten(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// ---------- Lehrkraft ----------
+
+// angemeldet braucht die gehaltene Sperre. Nach einer neuen PIN gelten alte Anmeldungen nicht mehr.
+func (s *Server) angemeldet(r *http.Request) bool {
+	kennung, ok := s.sitzungen[keks(r, keksLehrkraft)]
+	return ok && kennung != "" && kennung == s.pin.kennung()
+}
+
+// nurLehrkraft prüft die Anmeldung und hält während der Aktion die Sperre.
+func (s *Server) nurLehrkraft(aktion http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if !s.angemeldet(r) {
+			ablehnen(w, http.StatusUnauthorized, "Bitte neu anmelden.")
+			return
+		}
+		aktion(w, r)
+	}
+}
+
+func (s *Server) anmelden(w http.ResponseWriter, r *http.Request) {
+	var ein struct{ Pin, Schluessel string }
+	if !lesen(w, r, &ein) {
+		return
+	}
+	if ein.Schluessel != "" {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		// Der Schlüssel kommt beim Start mit dem Browserfenster und gilt einmal
+		if s.startschluessel == "" || ein.Schluessel != s.startschluessel {
+			ablehnen(w, http.StatusUnauthorized, "Bitte mit der PIN anmelden.")
+			return
+		}
+		s.startschluessel = ""
+		s.sitzungAnlegen(w)
+		return
+	}
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if err := s.versuchZaehlen(ip); err != nil {
+		ablehnen(w, http.StatusTooManyRequests, err.Error())
+		return
+	}
+	if !s.pin.pruefen(ein.Pin) { // ohne Sperre: Das Rechnen dauert absichtlich etwas
+		ablehnen(w, http.StatusUnauthorized, "Diese PIN stimmt nicht.")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.fehlversuch, ip)
+	s.sitzungAnlegen(w)
+}
+
+// versuchZaehlen zählt vor der Prüfung, damit auch gleichzeitige Versuche nicht durchrutschen.
+func (s *Server) versuchZaehlen(ip string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	jetzt := time.Now()
+	v := s.fehlversuch[ip]
+	if v == nil {
+		v = &versuche{}
+		s.fehlversuch[ip] = v
+	}
+	if v.anzahl >= maxFehlversuche {
+		if jetzt.Before(v.bis) {
+			return errors.New("Zu viele Versuche. Bitte eine halbe Minute warten.")
+		}
+		v.anzahl = 0
+	}
+	v.anzahl++
+	v.bis = jetzt.Add(sperrzeit)
+	return nil
+}
+
+func (s *Server) sitzungAnlegen(w http.ResponseWriter) {
+	token := zufallsText()
+	s.sitzungen[token] = s.pin.kennung()
+	keksSetzen(w, keksLehrkraft, token)
+	antworten(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) abmelden(w http.ResponseWriter, r *http.Request) {
+	delete(s.sitzungen, keks(r, keksLehrkraft))
+	s.melden()
+	antworten(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) start(w http.ResponseWriter, r *http.Request) {
+	var ein struct{ Datei string }
+	if !lesen(w, r, &ein) {
+		return
+	}
+	if s.spiel != nil {
+		ablehnen(w, http.StatusConflict, "Es läuft schon ein Quiz. Bitte erst beenden.")
+		return
+	}
+	liste, _ := quizListe(s.quizOrdner)
+	for _, e := range liste {
+		if e.Datei == ein.Datei && e.quiz != nil {
+			s.spiel = neuesSpiel(e.quiz)
+			s.melden()
+			antworten(w, http.StatusOK, map[string]bool{"ok": true})
+			return
+		}
+	}
+	ablehnen(w, http.StatusNotFound, "Dieses Quiz gibt es nicht (mehr) oder es enthält einen Fehler.")
+}
+
+func (s *Server) weiter(w http.ResponseWriter, r *http.Request) {
+	var ein struct{ Stand string }
+	if !lesen(w, r, &ein) {
+		return
+	}
+	// Mit dem Stand überspringt ein Doppelklick keine Frage
+	if s.spiel != nil && ein.Stand == s.spiel.stand() {
+		s.spiel.weiter()
+		s.melden()
+	}
+	antworten(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) beenden(w http.ResponseWriter, r *http.Request) {
+	s.spiel = nil // Namen und Antworten sind damit gelöscht
+	s.melden()
+	antworten(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) entfernen(w http.ResponseWriter, r *http.Request) {
+	var ein struct{ ID int }
+	if !lesen(w, r, &ein) {
+		return
+	}
+	if s.spiel != nil {
+		s.spiel.entfernen(ein.ID)
+		s.melden()
+	}
+	antworten(w, http.StatusOK, map[string]bool{"ok": true})
+}

@@ -1,0 +1,75 @@
+:root { --tinte: #17263a; --leise: #55657a; --grund: #f3f5f8; --karte: #fff; --rand: #c9d2dd; --haupt: #17324d; --gut: #11683f; --schlecht: #a3262a; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--grund); color: var(--tinte); font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+h1 { font-size: 1.7rem; line-height: 1.2; margin: 1rem 0; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
+p { margin: .6rem 0; }
+.leise { color: var(--leise); }
+.leise, .kopf { font-size: .95rem; }
+.fehler { color: var(--schlecht); font-weight: 600; }
+.fehler:empty { display: none; }
+.gross { font-size: 1.6rem; font-weight: 700; }
+.kopf { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding-bottom: .6rem; border-bottom: 1px solid var(--rand); }
+.mitte { text-align: center; padding-top: 18vh; }
+#verbindung { position: sticky; top: 0; z-index: 2; background: #ffe2a8; color: #4a3000; text-align: center; padding: .5rem; }
+
+button, .knopf { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.1rem; border: 2px solid var(--rand); border-radius: .6rem; background: var(--karte); color: var(--tinte); cursor: pointer; text-decoration: none; touch-action: manipulation; }
+.klein { font-size: .9rem; }
+button.haupt { background: var(--haupt); border-color: var(--haupt); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #e39a00; outline-offset: 2px; }
+.aktionen { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.2rem 0; }
+
+.karte { background: var(--karte); border: 1px solid var(--rand); border-radius: .9rem; padding: 1.2rem; margin: 1rem 0; }
+form.karte { max-width: 24rem; margin: 6vh auto 0; display: flex; flex-direction: column; }
+form.karte h1 { margin-top: 0; }
+form.karte button { margin-top: 1rem; }
+label { font-weight: 600; margin-top: .7rem; }
+input { font: inherit; font-size: 1.25rem; padding: .55rem .7rem; border: 2px solid var(--rand); border-radius: .5rem; width: 100%; color: inherit; background: #fff; }
+
+.antworten { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .7rem; }
+.antwort { position: relative; overflow: hidden; display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 3.6rem; padding: .6rem .9rem; border-radius: .7rem; border: 3px solid transparent; color: #fff; background: var(--farbe); text-align: left; font-size: 1.15rem; font-weight: 600; }
+button.antwort { min-height: 4.2rem; }
+.farbe0 { --farbe: #1f5fbf; } .farbe1 { --farbe: #a8480a; } .farbe2 { --farbe: #0a6f64; }
+.farbe3 { --farbe: #7a3fb0; } .farbe4 { --farbe: #a82464; } .farbe5 { --farbe: #4a5568; }
+.marke { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: #fff; color: var(--farbe); display: grid; place-items: center; font-weight: 800; }
+.antwort > :not(.balken) { position: relative; }
+.text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.frage { overflow-wrap: anywhere; }
+.gewaehlt { border-color: var(--tinte); box-shadow: 0 0 0 3px #ffd166; }
+.blass { opacity: .75; }
+/* Auflösung: helle Fläche mit Balken, die richtige Antwort grün umrandet */
+li.richtig, li.falsch { background: #fff; color: var(--tinte); border-color: var(--rand); }
+li.richtig .marke, li.falsch .marke { background: var(--farbe); color: #fff; }
+li.richtig { border-color: var(--gut); background: #e9f7ef; }
+.balken { position: absolute; left: 0; top: 0; bottom: 0; background: var(--farbe); opacity: .22; }
+.ergebnis { white-space: nowrap; }
+.haken { color: var(--gut); font-weight: 800; }
+.urteil { margin-top: 1rem; padding: .9rem; border-radius: .7rem; color: #fff; text-align: center; font-size: 1.4rem; font-weight: 700; }
+.gut { background: var(--gut); } .schlecht { background: var(--schlecht); }
+
+.liste { list-style: none; padding: 0; }
+.liste li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1rem; margin: .5rem 0; background: var(--karte); border: 1px solid var(--rand); border-radius: .7rem; }
+.schmal li { padding: .35rem .8rem; margin: .3rem 0; }
+.pfad { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; overflow-wrap: anywhere; user-select: all; }
+.adresse { font-size: 1.4rem; font-weight: 700; overflow-wrap: anywhere; }
+.code { font-size: 1.8rem; font-weight: 800; letter-spacing: .12em; }
+
+@media (min-width: 40rem) { .schueler .zwei { grid-template-columns: 1fr 1fr; } }
+
+/* Beamer: groß, aus der letzten Reihe lesbar */
+.beamer main { max-width: none; padding: 2vh 4vw; font-size: clamp(18px, 2.1vw, 40px); }
+.beamer h1 { font-size: clamp(28px, 3.6vw, 76px); }
+.beamer .kopf, .beamer .leise { font-size: .85em; }
+.beamer .antwort { font-size: 1.15em; min-height: 3em; }
+.beamer .marke { width: 1.8em; height: 1.8em; }
+.beamer .fuss { font-weight: 700; }
+.einladung { display: flex; align-items: center; gap: 4vw; flex-wrap: wrap; }
+.qr { width: min(46vh, 36vw); min-width: 220px; border-radius: .6rem; }
+.beamer .adresse { font-size: 1.35em; }
+.beamer .code { font-size: 3.2em; line-height: 1.1; margin: 0; }
+.namen { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5em; }
+.namen li { background: var(--karte); border: 1px solid var(--rand); border-radius: 2em; padding: .2em .8em; }
+@media (min-width: 60rem) { .beamer .antworten { grid-template-columns: 1fr 1fr; } }
