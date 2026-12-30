@@ -6,7 +6,7 @@ Stand: Prototyp mit Multiple Choice (eine oder mehrere richtige Antworten) und W
 
 ## Starten
 
-Programm für das eigene System starten:
+Unter [Releases](https://github.com/Obi-Wahn/klassenquiz/releases) das Paket für das eigene System herunterladen (Windows, Mac oder Linux und Raspi), entpacken und das passende Programm starten:
 
 | System | Programm |
 | --- | --- |
@@ -20,7 +20,7 @@ Von Hand gestartet öffnet es die Seite der Lehrkraft im Browser und meldet sie 
 
 - **Windows** warnt vor dem unbekannten Programm („Weitere Informationen“ → „Trotzdem ausführen“) und fragt nach der Firewall. Dort den Zugriff erlauben, sonst erreichen die Geräte der Klasse den Rechner nicht.
 - **macOS** blockiert den ersten Start. Danach unter Systemeinstellungen → Datenschutz & Sicherheit auf „Dennoch öffnen“ klicken.
-- **Linux:** Datei ausführbar machen (`chmod +x klassenquiz-linux-amd64`) und im Terminal starten.
+- **Linux:** im Terminal starten, z. B. mit `./klassenquiz-linux-amd64`.
 
 ## Ablauf im Unterricht
 
@@ -72,4 +72,6 @@ Die Optionen passen zur [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp
 
 ## Entwickeln
 
-Go ab 1.25. `go test ./...` prüft alles, `go run . -daten daten` startet, `./bauen.sh` baut die Programme für alle Systeme nach `dist/`.
+Go ab 1.25. `go test ./...` prüft alles, `go run . -daten daten` startet, `./bauen.sh` baut die Programme und Pakete für alle Systeme nach `dist/` (braucht `zip`).
+
+**Neue Version veröffentlichen:** auf GitHub unter [Actions → Pakete](https://github.com/Obi-Wahn/klassenquiz/actions/workflows/pakete.yml) auf **Run workflow** klicken und die Version eintragen, z. B. `v0.1.0`. GitHub testet, baut die Pakete und legt das Release an.
