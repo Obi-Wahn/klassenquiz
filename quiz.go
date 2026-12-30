@@ -39,11 +39,21 @@ type Frage struct {
 	Einheit  string
 
 	Loesungen []string // eingetippte Antwort: alles, was als richtig gilt
+	Zuordnung          // nur im Fragenpool
 	Notizen   []string // Zeilen mit #, damit der Editor sie nicht verliert
+}
+
+// Zuordnung hilft, eine Frage im Fragenpool wiederzufinden. Beim Quiz stehen Fach und Klasse im Kopf.
+type Zuordnung struct {
+	Fach   string `json:"fach"`
+	Klasse string `json:"klasse"` // mehrere mit Komma
+	Thema  string `json:"thema"`
 }
 
 type Quiz struct {
 	Titel   string
+	Fach    string // freiwillig
+	Klasse  string // freiwillig, mehrere mit Komma
 	Notizen []string
 	Fragen  []Frage
 }
@@ -88,6 +98,8 @@ func bildnameGueltig(name string) bool {
 // quizLesen liest das Textformat:
 //
 //	Titel: Hauptstädte
+//	Fach: Erdkunde
+//	Klasse: 5, 6
 //
 //	Frage: Wie heißt die Hauptstadt von Frankreich?
 //	+ Paris
@@ -106,7 +118,10 @@ func bildnameGueltig(name string) bool {
 //	Lösung: Eiffelturm
 //
 // „+“ steht vor richtigen, „-“ vor falschen Antworten. Zeilen mit „#“ sind Notizen.
-func quizLesen(roh []byte) (*Quiz, error) {
+func quizLesen(roh []byte) (*Quiz, error) { return fragenLesen(roh, false) }
+
+// fragenLesen erlaubt im Fragenpool zusätzlich „Fach:“, „Klasse:“ und „Thema:“ unter jeder Frage.
+func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 	roh = bytes.TrimPrefix(roh, []byte("\xef\xbb\xbf"))
 	if !utf8.Valid(roh) {
 		return nil, errors.New("die Datei bitte mit der Kodierung UTF-8 speichern")
@@ -148,6 +163,20 @@ func quizLesen(roh []byte) (*Quiz, error) {
 		switch schluessel {
 		case "titel:":
 			q.Titel = wert
+			q.Notizen, notizen = append(q.Notizen, notizen...), nil
+			continue
+		case "fach:", "klasse:":
+			if frage != nil && imPool {
+				break // siehe unten
+			}
+			if frage != nil {
+				return nil, fehler("„Fach:“ und „Klasse:“ stehen oben vor der ersten Frage")
+			}
+			if schluessel == "fach:" {
+				q.Fach = einzeilig(wert)
+			} else {
+				q.Klasse = klasseSaeubern(wert)
+			}
 			q.Notizen, notizen = append(q.Notizen, notizen...), nil
 			continue
 		case "frage:":
@@ -214,6 +243,15 @@ func quizLesen(roh []byte) (*Quiz, error) {
 			}
 			frage.Typ = typText
 			frage.Loesungen = append(frage.Loesungen, wert)
+		case "fach:":
+			frage.Fach = einzeilig(wert)
+		case "klasse:":
+			frage.Klasse = klasseSaeubern(wert)
+		case "thema:":
+			if !imPool {
+				return nil, fehler("„Thema:“ gibt es nur im Fragenpool")
+			}
+			frage.Thema = einzeilig(wert)
 		case "bild:":
 			if wert == "" {
 				return nil, fehler("Hier fehlt der Name der Bilddatei")
@@ -243,12 +281,23 @@ func quizSchreiben(q *Quiz) []byte {
 		zeile(n)
 	}
 	zeile("Titel:", q.Titel)
+	if q.Fach != "" {
+		zeile("Fach:", q.Fach)
+	}
+	if q.Klasse != "" {
+		zeile("Klasse:", q.Klasse)
+	}
 	for _, f := range q.Fragen {
 		zeile()
 		for _, n := range f.Notizen {
 			zeile(n)
 		}
 		zeile("Frage:", f.Text)
+		for _, z := range [][2]string{{"Fach:", f.Fach}, {"Klasse:", f.Klasse}, {"Thema:", f.Thema}} {
+			if z[1] != "" {
+				zeile(z[0], z[1])
+			}
+		}
 		if f.Bild != "" {
 			zeile("Bild:", f.Bild)
 		}
@@ -283,6 +332,8 @@ func quizSchreiben(q *Quiz) []byte {
 type quizEintrag struct {
 	Datei  string `json:"datei"`
 	Titel  string `json:"titel"`
+	Fach   string `json:"fach"`
+	Klasse string `json:"klasse"`
 	Fragen int    `json:"fragen"`
 	Fehler string `json:"fehler,omitempty"`
 	// Lesbar heißt: Der Editor kann die Datei öffnen, auch wenn z. B. ein Bild fehlt.
@@ -314,6 +365,7 @@ func quizListe(ordner string) ([]quizEintrag, error) {
 				e.quiz.Titel = e.Titel
 			}
 			e.Titel, e.Fragen, e.Lesbar = e.quiz.Titel, len(e.quiz.Fragen), true
+			e.Fach, e.Klasse = e.quiz.Fach, e.quiz.Klasse
 			for i, f := range e.quiz.Fragen {
 				if f.Bild == "" {
 					continue

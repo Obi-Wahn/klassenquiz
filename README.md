@@ -6,8 +6,11 @@
 
 - **Fünf Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen
 - **Frageneditor** im Browser, dazu zwei Beispiel-Quizze zum Ausprobieren
+- **Fragen der Klasse:** Kinder reichen eigene Fragen ein, die Lehrkraft prüft sie und sammelt sie im **Fragenpool**
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
-- **Datensparsam:** Spitznamen genügen, Namen und Antworten werden nicht gespeichert
+- **Üben nach dem Quiz:** Jedes Kind geht die Fragen in seinem Tempo noch einmal durch
+- **Auswertung** für die Lehrkraft: Welche Fragen fielen schwer? Auf Wunsch als Datei ohne Namen
+- **Datensparsam:** Spitznamen genügen, Antworten werden nicht gespeichert, Namen nur freiwillig [bei eingereichten Fragen](#fragen-der-klasse) bis zur Prüfung
 - Läuft unter **Windows, macOS, Linux und auf dem Raspberry Pi**, allein oder mit der [Schulapp-Zentrale](#mit-der-schulapp-zentrale)
 
 | So sieht es die Klasse | So entsteht eine Frage |
@@ -20,9 +23,10 @@
 2. [Mit der Schulapp-Zentrale](#mit-der-schulapp-zentrale)
 3. [Ablauf im Unterricht](#ablauf-im-unterricht)
 4. [Eigene Quizze](#eigene-quizze)
-5. [Optionen](#optionen)
-6. [Entwickeln](#entwickeln)
-7. [Lizenz](#lizenz)
+5. [Fragen der Klasse](#fragen-der-klasse)
+6. [Optionen](#optionen)
+7. [Entwickeln](#entwickeln)
+8. [Lizenz](#lizenz)
 
 ## Starten
 
@@ -58,19 +62,27 @@ Die PIN der Lehrkraft steht auf der Karte unter **Lehrer-PIN**. Dort lässt sie 
 2. Die Klasse scannt den QR-Code oder öffnet die angezeigte Adresse, gibt Code und Spitznamen ein.
 3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern.
 4. Nach der letzten Frage folgt die **Siegerehrung**: Platz 3, 2 und 1 erscheinen nacheinander auf dem Beamer, danach die Tabelle mit allen.
+5. Solange die Tabelle zu sehen ist, kann jedes Kind auf seinem Gerät **üben**: alle Fragen oder nur die falschen, mit der Lösung nach jeder Antwort. Das Ergebnis des Quiz ändert sich dadurch nicht. **Fertig, Ergebnisse löschen** beendet auch das Üben.
 
-**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Tempo zählt nicht. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
+**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Tempo zählt nicht. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
 
 Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen eigenen Platz auf seinem Gerät. Die Tabelle am Ende zeigt alle Namen.
 
 <img src="docs/bilder/zwischenstand.png" width="70%" alt="Zwischenstand auf dem Beamer: die ersten fünf mit Platz, Spitzname und Punkten, darunter der Hinweis „Deinen Platz siehst du auf deinem Gerät.“">
+
+**Auswertung:** Unter der Tabelle sieht die Lehrkraft auf ihrer Seite, welche Fragen schwer waren, die schwerste zuerst, mit dem Anteil richtiger Antworten und dem häufigsten Fehler. Falsche Antworten stehen dort erst, wenn mindestens zwei sie gegeben haben. Bei Schätzfragen, bei denen der nächste Tipp gewinnt, steht statt des Anteils die mittlere Schätzung.
+
+<img src="docs/bilder/auswertung.png" width="70%" alt="Auswertung auf der Seite der Lehrkraft: Fragen mit Balken für den Anteil richtiger Antworten, die schwerste oben">
+
+**Als Datei ohne Namen herunterladen** legt eine Tabelle (`.csv`) für Excel, Numbers oder LibreOffice im Download-Ordner ab. Sie enthält je Frage nur Zahlen für die ganze Klasse und den häufigsten Fehler. Das Programm selbst speichert keine Auswertung.
 
 Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse löschen** oder beim Beenden des Programms sind sie weg.
 
 | Seite | Für wen |
 | --- | --- |
 | `/schueler` | die Klasse |
-| `/lehrkraft` | Steuerung und Frageneditor, mit PIN |
+| `/schueler/frage` | eigene Fragen einreichen, solange es offen ist |
+| `/lehrkraft` | Steuerung, Frageneditor und Fragenpool, mit PIN |
 | `/beamer` | Anzeige für alle, ohne PIN |
 
 ## Eigene Quizze
@@ -87,12 +99,20 @@ Auf der Seite der Lehrkraft **Neues Quiz erstellen** oder bei einem vorhandenen 
 
 Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Aufnahmeort und Kameradaten fallen dabei weg. Hat sich bei einer eingetippten Antwort jemand nur vertippt, zählt sie bei der Auflösung mit **Gelten lassen** doch, auch für alle mit derselben Schreibweise.
 
+### Ordnen, kopieren, weitergeben
+
+- **Fach und Klasse** lassen sich im Editor eintragen, mehrere Klassen mit Komma (`7a, 7b`). Die Quiz-Auswahl ist dann nach Fächern geordnet und lässt sich nach Fach und Klasse filtern.
+- **Kopieren** legt eine Kopie an und öffnet sie im Editor, zum Beispiel für eine leichtere Fassung.
+- **Weitergeben** lädt ein Quiz samt Bildern als eine Datei (`.klassenquiz`) herunter. Kollegen holen sie mit **Quiz-Datei übernehmen** in ihre Liste. Dort gehen auch einzelne Textdateien.
+
 ### Als Textdatei
 
 Jedes Quiz ist eine Textdatei (`.txt`, UTF-8) im Ordner `daten/quizze` neben dem Programm, Bilder liegen in `daten/quizze/bilder`. So lassen sich Quizze weitergeben oder von Hand schreiben:
 
 ```
 Titel: Frankreich
+Fach: Erdkunde
+Klasse: 6, 7
 
 Frage: Wie heißt die Hauptstadt?
 + Paris
@@ -113,7 +133,20 @@ Lösung: Eiffelturm
 Lösung: Tour Eiffel
 ```
 
-`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
+`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. `Fach:` und `Klasse:` stehen vor der ersten Frage und sind freiwillig. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
+
+## Fragen der Klasse
+
+Zur Vorbereitung kann die Klasse eigene Fragen mit Antworten einreichen:
+
+1. Auf der Seite der Lehrkraft **Fragen der Klasse und Fragenpool** öffnen, auf Wunsch Fach, Klasse und Thema eintragen und **Einreichen öffnen**.
+2. Die Klasse scannt den QR-Code oder gibt Adresse und Code ein. Das geht im selben Netz, solange das Programm läuft, auch über mehrere Tage.
+3. Jede Frage **prüfen**: ändern, **In den Fragenpool aufnehmen** oder **Ablehnen**. Bis dahin sieht sie sonst niemand.
+4. Im Fragenpool Fragen ankreuzen und daraus ein **neues Quiz** erstellen. In ein vorhandenes Quiz kommen sie im Editor mit **Aus dem Fragenpool**.
+
+<img src="docs/bilder/einreichen.png" width="50%" alt="Gerät eines Kindes: Formular mit Frage, vier Antworten, Haken bei der richtigen, Code und freiwilligem Namen">
+
+Möglich sind vier Antworten, wahr oder falsch, Schätzfrage und Antwort eintippen. Bilder kann nur die Lehrkraft beim Prüfen ergänzen. Der Name ist freiwillig. Er steht bis zur Prüfung in `daten/eingereicht.json` und wird beim Aufnehmen oder Ablehnen gelöscht. Der Fragenpool liegt als Textdatei in `daten/fragenpool.txt`, im selben Format wie ein Quiz, dazu `Fach:`, `Klasse:` und `Thema:` je Frage.
 
 ## Optionen
 

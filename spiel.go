@@ -32,6 +32,7 @@ type Teilnehmer struct {
 	token     string
 	verbunden int // offene Live-Verbindungen
 	antworten map[int]abgabe
+	uebung    *uebung // nach dem Quiz, sonst nil
 }
 
 // abgabe ist die Antwort auf eine Frage, je nach Fragetyp Auswahl, Text oder Zahl.
@@ -277,18 +278,24 @@ type ansicht struct {
 	Rangliste   []rang              `json:"rangliste,omitempty"`
 	Podest      []rang              `json:"podest,omitempty"`
 	// nur Lehrkraft
-	NaechsterPlatz int           `json:"naechsterPlatz,omitempty"`
-	Stand          string        `json:"stand,omitempty"`
-	Quizze         []quizEintrag `json:"quizze,omitempty"`
-	Ordner         string        `json:"ordner,omitempty"`
-	Fehler         string        `json:"fehler,omitempty"`
+	NaechsterPlatz int               `json:"naechsterPlatz,omitempty"`
+	Stand          string            `json:"stand,omitempty"`
+	Quizze         []quizEintrag     `json:"quizze,omitempty"`
+	Ordner         string            `json:"ordner,omitempty"`
+	Fehler         string            `json:"fehler,omitempty"`
+	Eingereicht    int               `json:"eingereicht,omitempty"` // ungeprüfte Fragen der Klasse
+	Einreichen     bool              `json:"einreichen,omitempty"`  // Einreichen ist offen (auch Schüler)
+	Auswertung     []frageAuswertung `json:"auswertung,omitempty"`  // schwerste Frage zuerst
+	Uebende        int               `json:"uebende,omitempty"`     // so viele üben gerade
 	// nur Schüler
-	Name       string `json:"name,omitempty"`
-	Wahl       []int  `json:"wahl,omitempty"`
-	Eingabe    string `json:"eingabe,omitempty"`
-	WarRichtig *bool  `json:"warRichtig,omitempty"`
-	Ich        *rang  `json:"ich,omitempty"`
-	Plus       int    `json:"plus,omitempty"` // Punkte für die aktuelle Frage
+	Name       string        `json:"name,omitempty"`
+	Wahl       []int         `json:"wahl,omitempty"`
+	Eingabe    string        `json:"eingabe,omitempty"`
+	WarRichtig *bool         `json:"warRichtig,omitempty"`
+	Ich        *rang         `json:"ich,omitempty"`
+	Plus       int           `json:"plus,omitempty"` // Punkte für die aktuelle Frage
+	Ueben      *ansichtUeben `json:"ueben,omitempty"`
+	Falsche    int           `json:"falsche,omitempty"` // am Ende: So viele Fragen lohnen sich zum Üben
 }
 
 // frageAnsicht gibt die Lösung erst bei der Auflösung heraus.
@@ -407,11 +414,15 @@ func (s *Spiel) stand() string {
 func (s *Spiel) lehrkraftAnsicht() ansicht {
 	a := s.gemeinsam()
 	a.Stand = s.stand()
+	a.Uebende = s.uebende()
 	if s.phase == phaseAufloesung && s.nr+1 == len(s.quiz.Fragen) || s.phase == phaseSiegerehrung {
 		a.NaechsterPlatz = s.naechsterPlatz()
 	}
 	if s.phase == phaseZwischenstand || s.phase == phaseEnde {
 		a.Rangliste = s.rangliste()
+	}
+	if s.phase == phaseEnde {
+		a.Auswertung = schwerZuerst(s.auswertung())
 	}
 	if s.phase == phaseAufloesung {
 		for i, t := range s.teilnehmer {

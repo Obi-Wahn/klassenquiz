@@ -131,3 +131,42 @@ input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-of
 @media (min-width: 60rem) { .beamer .rangliste.lang { columns: 2; column-gap: 1em; } }
 @media (min-width: 90rem) { .beamer .rangliste.lang { columns: 3; column-gap: 1em; } }
 .bildknoepfe label { margin: 0; }
+/* Üben nach dem Quiz */
+.uebenwahl { display: grid; gap: .7rem; max-width: 26rem; margin: 1.5rem auto 0; text-align: center; }
+.uebenwahl button { min-height: 3.6rem; }
+.schueler .kopf strong { margin-left: auto; }
+
+/* Fragen der Klasse und Fragenpool */
+.editor h3 { font-size: 1.15rem; margin: 0 auto 0 0; }
+.karte > h2:first-child { margin-top: 0; }
+.klein-qr { width: 11rem; min-width: 0; }
+.angaben { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.angaben p { grid-column: 1 / -1; }
+.pool li { flex-wrap: wrap; }
+.pool li.offen { display: block; padding: 0; border: 0; }
+.pool li.offen .karte { margin: 0; }
+.pool label.text { margin: 0; flex: 1 1 14rem; }
+.pool label.text .leise { display: block; font-weight: 400; }
+.zuordnung { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.zuordnung select { width: 100%; }
+.speicherleiste:has(> p:empty:only-child) { display: none; }
+/* Quiz-Auswahl */
+.nebenbei { display: flex; flex-wrap: wrap; gap: 0 1.1rem; margin-top: .1rem; }
+.textknopf { display: inline-flex; align-items: center; white-space: nowrap; min-height: 2.2rem; padding: .3rem 0; border: 0; background: none; font: inherit; font-size: .9rem; font-weight: 600; color: #1f5fbf; text-decoration: underline; cursor: pointer; }
+.dateiwahl { position: relative; }
+.dateiwahl label { margin: 0; }
+.filter { display: flex; flex-wrap: wrap; gap: 1rem; }
+.filter > div { flex: 1 1 12rem; }
+.filter label { display: block; margin: 0 0 .3rem; }
+.filter select { font: inherit; width: 100%; min-height: 2.75rem; padding: .3rem .6rem; border: 2px solid var(--rand); border-radius: .5rem; background: #fff; color: inherit; }
+.zahlen.gleich { grid-template-columns: 1fr 1fr; }
+.liste li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* Auswertung für die Lehrkraft */
+.auswertung ol { list-style: none; margin: 0; padding: 0; }
+.auswertung li { padding: .8rem 1rem; margin: .5rem 0; background: var(--karte); border: 1px solid var(--rand); border-radius: .7rem; }
+.auswertung li p { margin: .3rem 0 0; overflow-wrap: anywhere; }
+.auswertung-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.auswertung-kopf > strong { white-space: nowrap; }
+.quote { height: .6rem; margin: .5rem 0; border-radius: 4px; background: #dfe6ee; overflow: hidden; }
+.quote span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #1f5fbf; }

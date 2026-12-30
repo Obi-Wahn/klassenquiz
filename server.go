@@ -45,13 +45,20 @@ type Server struct {
 	hoerer      map[chan struct{}]bool // offene Live-Verbindungen
 	sitzungen   map[string]string      // Token der Lehrkraft -> Kennung der PIN
 	fehlversuch map[string]*versuche   // je IP-Adresse
+
+	einreichung    einreichung // eingereichte Fragen der Klasse, siehe pool.go
+	einreichFehler error
 }
 
 func neuerServer(quizOrdner string, pin *pinSpeicher, port int, adresse string) *Server {
-	return &Server{quizOrdner: quizOrdner, pin: pin, port: port, festeAdresse: adresse,
+	s := &Server{quizOrdner: quizOrdner, pin: pin, port: port, festeAdresse: adresse,
 		startschluessel: zufallsText(), hoerer: map[chan struct{}]bool{},
 		sitzungen: map[string]string{}, fehlversuch: map[string]*versuche{}}
+	s.einreichungLaden()
+	return s
 }
+
+const einreichSeite = "/schueler/frage"
 
 func (s *Server) routen() http.Handler {
 	mux := http.NewServeMux()
@@ -60,8 +67,10 @@ func (s *Server) routen() http.Handler {
 	})
 	for pfad, datei := range map[string]string{
 		"/schueler": "schueler.html", "/lehrkraft": "lehrkraft.html", "/lehrkraft/editor": "editor.html", "/beamer": "beamer.html",
+		einreichSeite: "einreichen.html", "/lehrkraft/fragen": "fragen.html", "/web/einreichen.js": "einreichen.js",
+		"/web/fragen.js": "fragen.js", "/web/fragenfelder.js": "fragenfelder.js",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
-		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/symbol.svg": "symbol.svg",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
@@ -73,6 +82,9 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("GET /api/schueler/live", s.schuelerLive)
 	mux.HandleFunc("POST /api/schueler/beitreten", s.beitreten)
 	mux.HandleFunc("POST /api/schueler/antwort", s.antwort)
+	mux.HandleFunc("GET /api/schueler/einreichen", s.einreichenInfo)
+	mux.HandleFunc("POST /api/schueler/einreichen", s.einreichen)
+	mux.HandleFunc("POST /api/schueler/ueben", s.ueben)
 	mux.HandleFunc("GET /api/bild/{name}", s.bildDerFrage)
 	mux.HandleFunc("GET /api/beamer/live", s.beamerLive)
 	mux.HandleFunc("GET /api/lehrkraft/live", s.lehrkraftLive)
@@ -83,11 +95,22 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
 	mux.HandleFunc("POST /api/lehrkraft/entfernen", s.nurLehrkraft(s.entfernen))
 	mux.HandleFunc("POST /api/lehrkraft/gelten", s.nurLehrkraft(s.gelten))
+	mux.HandleFunc("GET /api/lehrkraft/auswertung.csv", s.nurLehrkraft(s.auswertungLaden))
 	mux.HandleFunc("GET /api/lehrkraft/quiz", s.nurLehrkraft(s.quizLaden))
 	mux.HandleFunc("POST /api/lehrkraft/speichern", s.nurLehrkraft(s.quizSpeichern))
 	mux.HandleFunc("POST /api/lehrkraft/loeschen", s.nurLehrkraft(s.quizLoeschen))
+	mux.HandleFunc("POST /api/lehrkraft/kopieren", s.nurLehrkraft(s.quizKopieren))
+	mux.HandleFunc("GET /api/lehrkraft/weitergeben", s.nurLehrkraft(s.quizWeitergeben))
+	mux.HandleFunc("POST /api/lehrkraft/uebernehmen", s.nurLehrkraft(s.quizUebernehmen))
+	mux.HandleFunc("GET /api/lehrkraft/faecher", s.nurLehrkraft(s.faecher))
 	mux.HandleFunc("GET /api/lehrkraft/bild", s.nurLehrkraft(s.bildVorschau))
 	mux.HandleFunc("POST /api/lehrkraft/bild", s.nurLehrkraft(s.bildHochladen))
+	mux.HandleFunc("GET /api/lehrkraft/fragen", s.nurLehrkraft(s.fragenLaden))
+	mux.HandleFunc("POST /api/lehrkraft/einreichen", s.nurLehrkraft(s.einreichenSchalten))
+	mux.HandleFunc("POST /api/lehrkraft/aufnehmen", s.nurLehrkraft(s.aufnehmen))
+	mux.HandleFunc("POST /api/lehrkraft/ablehnen", s.nurLehrkraft(s.einreichungAblehnen))
+	mux.HandleFunc("POST /api/lehrkraft/pool-aendern", s.nurLehrkraft(s.poolAendern))
+	mux.HandleFunc("POST /api/lehrkraft/pool-loeschen", s.nurLehrkraft(s.poolLoeschen))
 
 	// Fremde Websites dürfen im Browser der Lehrkraft nichts auslösen
 	geschuetzt := http.NewCrossOriginProtection().Handler(mux)
@@ -102,6 +125,10 @@ func (s *Server) routen() http.Handler {
 			grenze = maxQuizGroesse
 		case "/api/lehrkraft/bild":
 			grenze = maxBildGroesse
+		case "/api/schueler/einreichen", "/api/lehrkraft/aufnehmen", "/api/lehrkraft/pool-aendern":
+			grenze = maxFrageGroesse
+		case "/api/lehrkraft/uebernehmen":
+			grenze = maxAustausch
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, grenze)
 		geschuetzt.ServeHTTP(w, r)
@@ -183,6 +210,9 @@ func (s *Server) basis(r *http.Request) string {
 
 func (s *Server) qrCode(w http.ResponseWriter, r *http.Request) {
 	ziel := s.basis(r) + "/schueler"
+	if r.URL.Query().Has("einreichen") {
+		ziel = s.basis(r) + einreichSeite
+	}
 	if code := r.URL.Query().Get("code"); code != "" {
 		ziel += "?code=" + url.QueryEscape(code)
 	}
@@ -296,10 +326,10 @@ func (s *Server) schuelerLive(w http.ResponseWriter, r *http.Request) {
 	s.live(w, r, func() ansicht {
 		if s.spiel != nil {
 			if t := s.spiel.nachToken(token); t != nil {
-				return s.spiel.schuelerAnsicht(t)
+				return s.spiel.seite(t)
 			}
 		}
-		return ansicht{Phase: "beitreten"}
+		return ansicht{Phase: "beitreten", Einreichen: s.einreichung.Offen}
 	})
 }
 
@@ -307,6 +337,9 @@ func (s *Server) beamerLive(w http.ResponseWriter, r *http.Request) {
 	basis := s.basis(r)
 	s.live(w, r, func() ansicht {
 		if s.spiel == nil {
+			if e := s.einreichung; e.Offen {
+				return ansicht{Phase: "einreichen", Titel: e.Zuordnung.String(), Code: e.Code, Anzahl: len(e.Fragen), Adresse: basis + einreichSeite}
+			}
 			return ansicht{Phase: "bereit"}
 		}
 		a := s.spiel.beamerAnsicht()
@@ -322,7 +355,8 @@ func (s *Server) lehrkraftLive(w http.ResponseWriter, r *http.Request) {
 			return ansicht{Phase: "anmelden"}
 		}
 		if s.spiel == nil {
-			a := ansicht{Phase: "bereit", Ordner: s.quizOrdner}
+			a := ansicht{Phase: "bereit", Ordner: s.quizOrdner,
+				Eingereicht: len(s.einreichung.Fragen), Einreichen: s.einreichung.Offen}
 			liste, err := quizListe(s.quizOrdner)
 			if err != nil {
 				a.Fehler = "Der Ordner mit den Quizzen ist nicht lesbar: " + err.Error()
@@ -385,7 +419,7 @@ func (s *Server) antwort(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusForbidden, "Du bist nicht mehr im Quiz. Tritt bitte neu bei.")
 		return
 	}
-	if err := s.spiel.antworten(t, ein.Frage, ein.Wahl, ein.Text); err != nil {
+	if err := s.spiel.antwortVon(t, ein.Frage, ein.Wahl, ein.Text); err != nil {
 		ablehnen(w, http.StatusConflict, err.Error())
 		return
 	}
