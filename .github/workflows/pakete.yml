@@ -1,7 +1,7 @@
 name: Pakete
 
 # Release veröffentlicht: testen, Pakete bauen und an das Release hängen.
-# Änderung auf einem Branch: nur testen und bauen (Pakete liegen beim Lauf unter „Artifacts“).
+# Änderung auf einem Branch: nur testen.
 # Von Hand („Run workflow“): Pakete für ein vorhandenes Release nachreichen.
 on:
   release:
@@ -21,7 +21,7 @@ env:
   VERSION: ${{ github.event.release.tag_name || inputs.version }}
 
 jobs:
-  bauen:
+  testen:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,6 +33,23 @@ jobs:
           go-version: stable
       - run: go vet ./...
       - run: go test -race ./...
+      - name: Auch für Windows und Mac übersetzbar?
+        run: |
+          GOOS=windows go vet ./...
+          GOOS=darwin go vet ./...
+
+  bauen:
+    if: github.event_name != 'push'
+    needs: testen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Bei einem Release genau dessen Stand, sonst der Stand der Änderung
+          ref: ${{ env.VERSION && format('refs/tags/{0}', env.VERSION) || github.ref }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
       - name: Pakete bauen
         run: ./bauen.sh "$VERSION"
       - uses: actions/upload-artifact@v7
