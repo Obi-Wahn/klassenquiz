@@ -131,3 +131,12 @@ input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-of
 @media (min-width: 60rem) { .beamer .rangliste.lang { columns: 2; column-gap: 1em; } }
 @media (min-width: 90rem) { .beamer .rangliste.lang { columns: 3; column-gap: 1em; } }
 .bildknoepfe label { margin: 0; }
+
+/* Auswertung für die Lehrkraft */
+.auswertung ol { list-style: none; margin: 0; padding: 0; }
+.auswertung li { padding: .8rem 1rem; margin: .5rem 0; background: var(--karte); border: 1px solid var(--rand); border-radius: .7rem; }
+.auswertung li p { margin: .3rem 0 0; overflow-wrap: anywhere; }
+.auswertung-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.auswertung-kopf > strong { white-space: nowrap; }
+.quote { height: .6rem; margin: .5rem 0; border-radius: 4px; background: #dfe6ee; overflow: hidden; }
+.quote span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #1f5fbf; }
