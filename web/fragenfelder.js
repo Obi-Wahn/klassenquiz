@@ -4,17 +4,19 @@
 
 const arten = {
   auswahl: "Vier Antworten", "wahr-falsch": "Wahr oder falsch", schaetzen: "Schätzfrage",
-  bild: "Bilderrätsel", text: "Antwort eintippen",
+  bild: "Bilderrätsel", text: "Antwort eintippen", reihenfolge: "Reihenfolge", zuordnen: "Zuordnen",
+  ton: "Hörfrage", puzzle: "Bild aufdecken",
 };
 let naechsteId = 1;
-let laeuft = 0; // laufende Bild-Uploads
+let laeuft = 0; // laufende Uploads und Aufnahmen
 let fehlerFrage = null;
 const fuerSchueler = document.body.classList.contains("schueler");
 
 // Alle Felder bleiben erhalten, auch wenn die Frageart zwischendurch wechselt.
 function neueFrage(art) {
   return { id: naechsteId++, art, weise: "auswahl", text: "", bild: "", antworten: ["", "", "", ""], richtig: [],
-    wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", fach: "", klasse: "", thema: "", zeit: 0, notizen: [] };
+    wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", fach: "", klasse: "", thema: "", zeit: 0, notizen: [],
+    schritte: ["", "", "", ""], paare: [["", ""], ["", ""], ["", ""], ["", ""]], ton: "", tonGeraete: false, takt: "5", vonHand: false };
 }
 
 function vomServer(e) {
@@ -23,24 +25,37 @@ function vomServer(e) {
   f.loesungen = (e.loesungen || []).join("\n");
   if (e.typ === "auswahl") { f.antworten = e.antworten.concat(f.antworten).slice(0, Math.max(4, e.antworten.length)); f.richtig = e.richtig; }
   if (e.typ === "wahr-falsch") f.wahr = e.richtig[0] === 0;
-  if (e.bild && (e.typ === "auswahl" || e.typ === "text")) { f.art = "bild"; f.weise = e.typ; }
+  if (e.typ === "reihenfolge") f.schritte = e.antworten.slice();
+  if (e.typ === "zuordnen") f.paare = e.links.map((l, i) => [l, e.antworten[i]]);
+  f.ton = e.ton || ""; f.tonGeraete = Boolean(e.tonGeraete);
+  f.vonHand = e.aufdecken === "von Hand";
+  if (e.aufdecken && !f.vonHand) f.takt = e.aufdecken;
+  f.art = artVon(e);
+  if (mitWeise(f)) f.weise = e.typ;
   return f;
 }
 
-const typ = (f) => (f.art === "bild" ? f.weise : f.art);
+// Bilderrätsel, Hörfrage und Aufdecken gibt es zum Auswählen und zum Eintippen
+const artVon = (e) => (e.typ !== "auswahl" && e.typ !== "text" ? e.typ : e.aufdecken ? "puzzle" : e.ton ? "ton" : e.bild ? "bild" : e.typ);
+const mitWeise = (f) => ["bild", "ton", "puzzle"].includes(f.art);
+const mussBild = (f) => f.art === "bild" || f.art === "puzzle";
+const typ = (f) => (mitWeise(f) ? f.weise : f.art);
+const dateiFehlt = (f) => (mussBild(f) && !f.bild ? "Hier fehlt das Bild" : f.art === "ton" && !f.ton ? "Hier fehlt der Ton" : "");
 
 function zumServer(f) {
   const t = typ(f);
   return { typ: t, text: f.text, bild: f.bild, notizen: f.notizen, fach: f.fach, klasse: f.klasse, thema: f.thema, zeit: f.zeit, einheit: f.einheit, zahl: f.zahl,
     toleranz: f.genau ? f.toleranz.trim() || "0" : "",
-    antworten: t === "auswahl" ? f.antworten : [],
+    antworten: { auswahl: f.antworten, reihenfolge: f.schritte, zuordnen: f.paare.map((p) => p[1]) }[t] || [],
+    links: t === "zuordnen" ? f.paare.map((p) => p[0]) : [],
+    ton: f.ton, tonGeraete: f.tonGeraete, aufdecken: f.art !== "puzzle" ? "" : f.vonHand ? "von Hand" : f.takt.trim() || "?",
     richtig: t === "auswahl" ? f.richtig : f.wahr === null ? [] : [f.wahr ? 0 : 1],
     loesungen: f.loesungen.split("\n") };
 }
 
 const artwahl = (f, id, name) => {
   const auswahl = el("select", { id: id + "art", "aria-label": name, onchange: () => { f.art = auswahl.value; merken(); zeichnen(id + "art"); } },
-    Object.entries(arten).filter(([wert]) => !fuerSchueler || wert !== "bild")
+    Object.entries(arten).filter(([wert]) => !fuerSchueler || !["bild", "ton", "puzzle"].includes(wert))
       .map(([wert, text]) => el("option", { value: wert, selected: f.art === wert }, text)));
   return auswahl;
 };
@@ -55,11 +70,14 @@ function textfeld(f, id) {
 function fragenfelder(f, id) {
   return [
     el("label", { class: "feld", for: id + "text" }, fuerSchueler ? "Deine Frage" : "Frage"), textfeld(f, id),
+    f.art === "ton" && tonfeld(f, id),
     !fuerSchueler && bildfeld(f, id),
-    f.art === "bild" && el("fieldset", {}, el("legend", {}, "Wie antwortet die Klasse?"),
+    f.art === "puzzle" && aufdeckfeld(f, id),
+    f.art !== "ton" && f.ton && tonfeld(f, id),
+    mitWeise(f) && el("fieldset", {}, el("legend", {}, "Wie antwortet die Klasse?"),
       radio(id + "weise", "wählt eine Antwort aus", f.weise === "auswahl", () => { f.weise = "auswahl"; merken(); zeichnen(id + "weise0"); }, 0),
       radio(id + "weise", "tippt die Antwort ein", f.weise === "text", () => { f.weise = "text"; merken(); zeichnen(id + "weise1"); }, 1)),
-    { auswahl: antwortfelder, "wahr-falsch": wahrFalsch, schaetzen: schaetzfelder, text: loesungsfeld }[typ(f)](f, id),
+    { auswahl: antwortfelder, "wahr-falsch": wahrFalsch, schaetzen: schaetzfelder, text: loesungsfeld, reihenfolge: schrittfelder, zuordnen: paarfelder }[typ(f)](f, id),
   ];
 }
 
@@ -113,7 +131,7 @@ function loesungsfeld(f, id) {
 
 function bildfeld(f, id) {
   const wahl = el("input", { type: "file", accept: "image/*", id: id + "datei", class: "nur-vorlesen", onchange: () => wahl.files[0] && hochladen(f, id, wahl.files[0]) });
-  return el("div", {}, el("p", { class: "feldname" }, f.art === "bild" ? "Bild" : "Bild (freiwillig)"),
+  return el("div", {}, el("p", { class: "feldname" }, mussBild(f) ? "Bild" : "Bild (freiwillig)"),
     f.bild && el("img", { class: "bild", src: "/api/lehrkraft/bild?name=" + encodeURIComponent(f.bild), alt: "Gewähltes Bild" }),
     el("div", { class: "bildknoepfe" }, wahl,
       el("label", { class: "knopf klein", for: id + "datei" }, f.laedt ? "Lädt …" : f.bild ? "Anderes Bild" : "Bild auswählen"),
@@ -173,6 +191,8 @@ function neuAnmelden() {
 function loesungKurz(e) {
   if (e.typ === "schaetzen") return e.zahl + (e.einheit ? " " + e.einheit : "");
   if (e.typ === "text") return e.loesungen.join(" / ");
+  if (e.typ === "reihenfolge") return e.antworten.join(" → ");
+  if (e.typ === "zuordnen") return e.links.map((l, i) => l + " = " + e.antworten[i]).join(", ");
   return e.richtig.map((i) => e.antworten[i]).join(", ");
 }
 
@@ -203,7 +223,7 @@ function poolliste(pool, gewaehlt, beiWahl, knoepfe) {
     return el("li", {}, haken,
       el("label", { for: "pool" + p.id, class: "text" }, p.frage.text,
         el("span", { class: "leise" }, el("span", { class: "haken" }, "✓ "), loesungKurz(p.frage)),
-        el("span", { class: "leise" }, [arten[p.frage.bild ? "bild" : p.frage.typ], zuordnung(p.frage)].filter(Boolean).join(" · "))),
+        el("span", { class: "leise" }, [arten[artVon(p.frage)], zuordnung(p.frage)].filter(Boolean).join(" · "))),
       eigene && el("div", { class: "rechts" }, eigene));
   }));
   const filter = [["fach", "Fach"], ["klasse", "Klasse"], ["thema", "Thema"]].map(([feld, titel]) => {

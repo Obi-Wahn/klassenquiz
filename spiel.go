@@ -54,6 +54,11 @@ type Spiel struct {
 	nr         int // aktuelle Frage, ab 0
 	teilnehmer []*Teilnehmer
 	letzteID   int
+	mischung   [][]int // je Frage zum Ordnen: gezeigte Stelle -> Antwort
+	// Bild aufdecken, für die aktuelle Frage:
+	aufgedeckt int
+	angehalten bool
+	teilfolge  []int     // zufällige Reihenfolge der Teile
 	bildmarke  string    // geheim, bis die Frage zu sehen ist
 	enthuellt  int       // Siegerehrung: bester schon gezeigter Platz
 	beginn     time.Time // der aktuellen Frage
@@ -61,7 +66,7 @@ type Spiel struct {
 }
 
 func neuesSpiel(q *Quiz) *Spiel {
-	return &Spiel{Code: zufallsZiffern(4), quiz: q, phase: phaseWarten, bildmarke: zufallsText(), enthuellt: letzterPodest + 1}
+	return &Spiel{Code: zufallsZiffern(4), quiz: q, mischung: mischungen(q), phase: phaseWarten, bildmarke: zufallsText(), enthuellt: letzterPodest + 1}
 }
 
 func (s *Spiel) frage() *Frage { return &s.quiz.Fragen[s.nr] }
@@ -144,6 +149,12 @@ func (s *Spiel) antworten(t *Teilnehmer, nr int, wahl []int, text string) error 
 		}
 		s.abgeben(t, abgabe{text: text})
 		return nil
+	case typReihenfolge, typZuordnen:
+		if !ordnungGueltig(wahl, len(f.Antworten)) {
+			return errors.New("Deine Antwort ist noch nicht vollständig.")
+		}
+		s.abgeben(t, abgabe{wahl: slices.Clone(wahl)})
+		return nil
 	}
 	wahl = slices.Clone(wahl)
 	slices.Sort(wahl)
@@ -195,6 +206,8 @@ func (s *Spiel) hatRichtig(t *Teilnehmer, nr int) bool {
 		return hoechstens(math.Abs(a.zahl-f.Zahl), grenze)
 	case typText:
 		return slices.ContainsFunc(f.Loesungen, func(l string) bool { return vereinfacht(l) == vereinfacht(a.text) })
+	case typReihenfolge, typZuordnen:
+		return anzahlRichtig(s.richtigeStellen(t, nr)) == len(f.Antworten)
 	}
 	return slices.Equal(a.wahl, f.Richtig)
 }
@@ -251,16 +264,24 @@ type ansichtFrage struct {
 	Bild      string   `json:"bild,omitempty"` // Adresse
 	Einheit   string   `json:"einheit,omitempty"`
 	// Schätzfrage ohne Toleranz: Die nächste Schätzung bekommt den Punkt
-	AmNaechsten bool `json:"amNaechsten,omitempty"`
+	AmNaechsten bool     `json:"amNaechsten,omitempty"`
+	Links       []string `json:"links,omitempty"`      // Zuordnen
+	Ton         string   `json:"ton,omitempty"`        // Adresse, wenn der Ton hier abspielbar ist
+	TonVorne    bool     `json:"tonVorne,omitempty"`   // Schüler: Der Ton läuft nur vorne
+	Teile       int      `json:"teile,omitempty"`      // Bild aufdecken: Teile insgesamt
+	Aufgedeckt  int      `json:"aufgedeckt,omitempty"` // davon sichtbar
+	Takt        int      `json:"takt,omitempty"`       // Sekunden je Teil, 0: von Hand
+	Angehalten  bool     `json:"angehalten,omitempty"`
 	// Serverzeit in Millisekunden, Ende nur bei laufendem Zeitlimit
 	Beginn int64 `json:"beginn"`
 	Ende   int64 `json:"ende,omitempty"`
 	// erst bei der Auflösung:
-	Richtig      []int  `json:"richtig,omitempty"`
-	Verteilung   []int  `json:"verteilung,omitempty"`
-	AllesRichtig int    `json:"allesRichtig"`
-	Loesung      string `json:"loesung,omitempty"` // Schätzen und Eintippen
-	Hinweis      string `json:"hinweis,omitempty"`
+	Folge        []string `json:"folge,omitempty"` // Reihenfolge und Zuordnen: die Texte an der richtigen Stelle
+	Richtig      []int    `json:"richtig,omitempty"`
+	Verteilung   []int    `json:"verteilung,omitempty"`
+	AllesRichtig int      `json:"allesRichtig"`
+	Loesung      string   `json:"loesung,omitempty"` // Schätzen und Eintippen
+	Hinweis      string   `json:"hinweis,omitempty"`
 }
 
 type ansichtTeilnehmer struct {
@@ -326,14 +347,39 @@ func (s *Spiel) frageAnsicht(verteilung bool) *ansichtFrage {
 	if f.Bild != "" {
 		a.Bild = "/api/bild/" + s.bildname()
 	}
+	if f.Aufdecken != 0 && s.phase == phaseFrage {
+		a.Teile, a.Aufgedeckt, a.Takt, a.Angehalten = aufdeckTeile, s.aufgedeckt, max(0, f.Aufdecken), s.angehalten
+		a.Bild += fmt.Sprintf("?teile=%d", s.aufgedeckt)
+	}
+	if f.zumOrdnen() {
+		a.Antworten, a.Links = gemischt(f, s.mischung[s.nr]), f.Links
+	}
+	if f.Ton != "" {
+		if verteilung || f.TonGeraete {
+			a.Ton = "/api/ton/" + s.bildname()
+		} else {
+			a.TonVorne = true
+		}
+	}
 	if s.phase == phaseAufloesung {
 		a.Richtig = f.Richtig
 		a.Loesung, a.Hinweis = s.loesung()
+		if f.zumOrdnen() {
+			a.Folge = f.Antworten
+		}
 		if verteilung {
 			a.Verteilung = make([]int, len(f.Antworten))
 			for _, t := range s.teilnehmer {
-				for _, w := range t.antworten[s.nr].wahl {
-					a.Verteilung[w]++
+				if f.zumOrdnen() { // Wie viele haben diese Stelle richtig?
+					for i, r := range s.richtigeStellen(t, s.nr) {
+						if r {
+							a.Verteilung[i]++
+						}
+					}
+				} else {
+					for _, w := range t.antworten[s.nr].wahl {
+						a.Verteilung[w]++
+					}
 				}
 				if s.hatRichtig(t, s.nr) {
 					a.AllesRichtig++
@@ -443,6 +489,9 @@ func (s *Spiel) lehrkraftAnsicht() ansicht {
 	if s.phase == phaseAufloesung {
 		for i, t := range s.teilnehmer {
 			a.Teilnehmer[i].Eingabe, a.Teilnehmer[i].WarRichtig = s.eingabe(t), s.hatRichtig(t, s.nr)
+			if _, da := t.antworten[s.nr]; da && s.frage().zumOrdnen() {
+				a.Teilnehmer[i].Eingabe = fmt.Sprintf("%d von %d", anzahlRichtig(s.richtigeStellen(t, s.nr)), len(s.frage().Antworten))
+			}
 		}
 	}
 	return a

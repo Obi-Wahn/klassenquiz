@@ -109,8 +109,8 @@ async function poolOeffnen() {
 // ---------- Laden, Speichern, Löschen ----------
 
 async function speichern() {
-  const falsch = quiz.fragen.find((f) => f.art === "bild" && !f.bild);
-  if (falsch) return frageFehler(falsch, "Hier fehlt das Bild");
+  const falsch = quiz.fragen.find(dateiFehlt);
+  if (falsch) return frageFehler(falsch, dateiFehlt(falsch));
   speicherknopf.disabled = true;
   geaendert = false; // Was ab jetzt getippt wird, zählt wieder als Änderung
   const abgeschickt = quiz.fragen.slice();

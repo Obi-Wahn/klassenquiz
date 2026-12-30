@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -37,6 +38,12 @@ type Frage struct {
 	Zahl     float64
 	Toleranz *float64
 	Einheit  string
+
+	Links []string // Zuordnen: linke Seite, Antworten ist die rechte
+
+	Ton        string // Dateiname im Ordner toene, sonst leer
+	TonGeraete bool   // auch auf den Schülergeräten abspielbar
+	Aufdecken  int    // Bild stückweise zeigen: Sekunden je Teil, aufdeckVonHand oder 0
 
 	Loesungen []string // eingetippte Antwort: alles, was als richtig gilt
 	Zeit      int      // Zeitlimit in Sekunden, 0: wie beim Quiz, ohneZeitlimit: keins
@@ -74,8 +81,14 @@ func (f *Frage) pruefen() error {
 	if f.Typ != typSchaetzen && (f.Toleranz != nil || f.Einheit != "") {
 		return errors.New("„Toleranz:“ und „Einheit:“ gehören zu einer Schätzfrage mit „Schätzen:“")
 	}
-	if f.Bild != "" && !bildnameGueltig(f.Bild) {
+	if f.Bild != "" && !dateinameGueltig(f.Bild) {
 		return fmt.Errorf("Bei „Bild:“ steht nur der Name einer Datei aus dem Ordner %s", bilderOrdner)
+	}
+	if f.Ton != "" && !dateinameGueltig(f.Ton) {
+		return fmt.Errorf("Bei „Ton:“ steht nur der Name einer Datei aus dem Ordner %s", tonOrdner)
+	}
+	if f.TonGeraete && f.Ton == "" {
+		return errors.New("„Ton auf Geräten:“ geht nur zusammen mit „Ton:“")
 	}
 	switch f.Typ {
 	case "":
@@ -91,11 +104,15 @@ func (f *Frage) pruefen() error {
 		if f.Toleranz != nil && *f.Toleranz < 0 {
 			return errors.New("Die Toleranz darf nicht negativ sein")
 		}
+	case typReihenfolge, typZuordnen:
+		if err := f.ordnenPruefen(); err != nil {
+			return err
+		}
 	}
-	return nil
+	return f.aufdeckenPruefen()
 }
 
-func bildnameGueltig(name string) bool {
+func dateinameGueltig(name string) bool {
 	return !strings.HasPrefix(name, ".") && !strings.ContainsAny(name, `/\:`) && filepath.IsLocal(name)
 }
 
@@ -122,6 +139,17 @@ func bildnameGueltig(name string) bool {
 //	Frage: Welches Bauwerk ist das?
 //	Bild: turm.jpg
 //	Lösung: Eiffelturm
+//
+//	Frage: Ordne nach der Zeit.
+//	1. Mittelalter
+//	2. Neuzeit
+//
+//	Frage: Was gehört zusammen?
+//	Paar: Frankreich = Paris
+//	Paar: Italien = Rom
+//
+// Bei jeder Frage geht „Ton: lied.mp3“, dazu „Ton auf Geräten: ja“. „Aufdecken: 5“ zeigt
+// ein Bild stückweise, alle 5 Sekunden ein Teil („Aufdecken: von Hand“: nur auf Knopfdruck).
 //
 // „Zeit:“ geht auch bei einer einzelnen Frage, dort auch „Zeit: ohne“.
 // „+“ steht vor richtigen, „-“ vor falschen Antworten. Zeilen mit „#“ sind Notizen.
@@ -161,9 +189,11 @@ func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 			notizen = append(notizen, zeile)
 			continue
 		}
-		schluessel, wert := strings.ToLower(zeile), ""
+		schluessel, wert, nummer := strings.ToLower(zeile), "", ""
 		if zeile[0] == '+' || zeile[0] == '-' {
 			schluessel, wert = zeile[:1], strings.TrimSpace(zeile[1:])
+		} else if m := nummernZeile.FindStringSubmatch(zeile); m != nil {
+			schluessel, wert, nummer = "nummer", m[2], m[1]
 		} else if vorn, hinten, ok := strings.Cut(zeile, ":"); ok {
 			schluessel, wert = strings.ToLower(strings.TrimSpace(vorn))+":", strings.TrimSpace(hinten)
 		}
@@ -288,6 +318,46 @@ func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 				return nil, fehler("Hier fehlt der Name der Bilddatei")
 			}
 			frage.Bild = wert
+		case "nummer":
+			if frage.Typ != "" && frage.Typ != typReihenfolge {
+				return nil, schonAntworten
+			}
+			if wert == "" {
+				return nil, fehler("Hier fehlt der Text hinter der Nummer")
+			}
+			if n, _ := strconv.Atoi(nummer); n != len(frage.Antworten)+1 {
+				return nil, fehler("Hier wird die Nummer %d erwartet", len(frage.Antworten)+1)
+			}
+			frage.Typ = typReihenfolge
+			frage.Antworten = append(frage.Antworten, wert)
+		case "paar:":
+			if frage.Typ != "" && frage.Typ != typZuordnen {
+				return nil, schonAntworten
+			}
+			links, rechts, ok := paarTeilen(wert)
+			if !ok {
+				return nil, fehler("Ein Paar sieht so aus: „Paar: Frankreich = Paris“")
+			}
+			frage.Typ = typZuordnen
+			frage.Links, frage.Antworten = append(frage.Links, links), append(frage.Antworten, rechts)
+		case "ton:":
+			if wert == "" {
+				return nil, fehler("Hier fehlt der Name der Tondatei")
+			}
+			frage.Ton = wert
+		case "ton auf geräten:", "ton auf geraeten:":
+			switch strings.ToLower(wert) {
+			case "ja", "nein":
+				frage.TonGeraete = strings.EqualFold(wert, "ja")
+			default:
+				return nil, fehler("Hier geht nur „ja“ oder „nein“")
+			}
+		case "aufdecken:":
+			n, err := aufdeckenLesen(wert)
+			if err != nil {
+				return nil, fehler("%w", err)
+			}
+			frage.Aufdecken = n
 		default:
 			return nil, fehler("Antworten beginnen mit + (richtig) oder - (falsch)")
 		}
@@ -338,6 +408,15 @@ func quizSchreiben(q *Quiz) []byte {
 		if f.Bild != "" {
 			zeile("Bild:", f.Bild)
 		}
+		if f.Aufdecken != 0 {
+			zeile("Aufdecken:", aufdeckenText(f.Aufdecken))
+		}
+		if f.Ton != "" {
+			zeile("Ton:", f.Ton)
+		}
+		if f.TonGeraete {
+			zeile("Ton auf Geräten:", "ja")
+		}
 		if f.Zeit != 0 {
 			zeile("Zeit:", zeitText(f.Zeit))
 		}
@@ -363,6 +442,14 @@ func quizSchreiben(q *Quiz) []byte {
 		case typText:
 			for _, l := range f.Loesungen {
 				zeile("Lösung:", l)
+			}
+		case typReihenfolge:
+			for i, a := range f.Antworten {
+				zeile(strconv.Itoa(i+1)+".", a)
+			}
+		case typZuordnen:
+			for i, a := range f.Antworten {
+				zeile("Paar:", paarText(f.Links[i], a))
 			}
 		}
 	}
@@ -406,12 +493,9 @@ func quizListe(ordner string) ([]quizEintrag, error) {
 			}
 			e.Titel, e.Fragen, e.Lesbar = e.quiz.Titel, len(e.quiz.Fragen), true
 			e.Fach, e.Klasse = e.quiz.Fach, e.quiz.Klasse
-			for i, f := range e.quiz.Fragen {
-				if f.Bild == "" {
-					continue
-				}
-				if info, err := os.Stat(filepath.Join(ordner, bilderOrdner, f.Bild)); err != nil || info.IsDir() {
-					e.Fehler = fmt.Sprintf("Frage %d: Das Bild „%s“ fehlt im Ordner %s", i+1, f.Bild, bilderOrdner)
+			for i := range e.quiz.Fragen {
+				if err := dateienFehlen(ordner, &e.quiz.Fragen[i]); err != nil {
+					e.Fehler = fmt.Sprintf("Frage %d: %v", i+1, err)
 					break
 				}
 			}

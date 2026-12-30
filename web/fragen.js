@@ -27,7 +27,7 @@ function uploads() { document.querySelectorAll(".sichern").forEach((k) => { k.di
 
 // tun schickt eine Aktion ab. Ein Fehler zu einer Frage steht an ihrer Karte.
 async function tun(pfad, daten, f) {
-  if (f && f.art === "bild" && !f.bild) return kartenFehler(f, "Hier fehlt das Bild.");
+  if (f && dateiFehlt(f)) return kartenFehler(f, dateiFehlt(f));
   try {
     const antwort = await fetch("/api/lehrkraft/" + pfad, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten),

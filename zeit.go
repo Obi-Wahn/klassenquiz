@@ -74,6 +74,7 @@ func (q *Quiz) zeitlimit(nr int) time.Duration {
 
 func (s *Spiel) frageZeigen() {
 	s.phase, s.beginn, s.ende = phaseFrage, time.Now(), time.Time{}
+	s.aufdeckenBeginnen()
 	if limit := s.quiz.zeitlimit(s.nr); limit > 0 {
 		s.ende = s.beginn.Add(limit)
 	}

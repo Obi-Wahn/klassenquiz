@@ -2,13 +2,19 @@
 let ansicht = null;
 let auswahl = [];      // noch nicht abgeschickte Auswahl bei mehreren richtigen Antworten
 let auswahlFrage = "";
+let ohneBild = "";     // letzte Ansicht ohne den Stand beim Aufdecken
 let entwurf = "";      // getippte, noch nicht abgeschickte Antwort
 
 const live = verbinden("/api/schueler/live", (a) => {
   // Neue Frage: alte Auswahl vergessen
   const kennung = a.frage ? a.phase + a.frage.nr + a.frage.text : "";
   const neu = kennung !== auswahlFrage;
-  if (neu) { auswahl = (a.wahl || []).slice(); entwurf = a.eingabe || ""; auswahlFrage = kennung; }
+  if (neu) { auswahl = a.frage && zumOrdnen(a.frage) ? ordnenVomServer(a.frage, a.wahl) : (a.wahl || []).slice(); entwurf = a.eingabe || ""; auswahlFrage = kennung; aktivesPaar = 0; }
+  // Nur ein Teil mehr vom Bild: nicht neu zeichnen, sonst schließt sich beim Tippen die Tastatur
+  const rest = JSON.stringify(a, (k, v) => (["bild", "aufgedeckt", "angehalten"].includes(k) ? undefined : v));
+  const nurBild = !neu && rest === ohneBild && a.frage;
+  ohneBild = rest;
+  if (nurBild) { ansicht = a; bildZurFrage(a.frage); return; }
   ansicht = a;
   zeichnen();
   const feld = document.getElementById("eingabe");
@@ -98,7 +104,7 @@ function tippen(a, fehler) {
   pruefen();
   zeigen(kopf(a),
     el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
-    el("h1", { class: "frage" }, f.text), bildZurFrage(f),
+    el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
     el("form", { class: "tippen", onsubmit: (e) => { e.preventDefault(); if (!knopf.disabled) abschicken(f.nr, [], entwurf); } },
       el("div", { class: "eingabe" }, feld, f.einheit && el("span", {}, f.einheit)), knopf),
     fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
@@ -107,8 +113,25 @@ function tippen(a, fehler) {
         : aufgabe(f)));
 }
 
+function ordnen(a, fehler) {
+  const f = a.frage;
+  const gesendet = a.wahl || [];
+  const fertig = ordnenFertig(f, auswahl);
+  const angekommen = gesendet.length > 0 && gesendet.join() === ordnenWahl(f, auswahl).join();
+  zeigen(kopf(a),
+    el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
+    el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
+    ordnenAntwort(f, auswahl, () => zeichnen()),
+    el("button", { class: "haupt", disabled: !fertig || angekommen, onclick: () => abschicken(f.nr, ordnenWahl(f, auswahl)) },
+      gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
+    fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
+      : el("p", { class: "status", role: "status" }, angekommen ? "Antwort ist angekommen. Du kannst sie noch ändern: Tippe an, was nicht passt." + letzteZaehlt(a)
+        : gesendet.length ? "Deine Änderung ist noch nicht abgeschickt." : fertig ? "Passt alles? Dann schick die Antwort ab." : aufgabe(f)));
+}
+
 function frage(a, fehler) {
   const f = a.frage;
+  if (zumOrdnen(f)) return ordnen(a, fehler);
   if (zumTippen(f)) return tippen(a, fehler);
   const gesendet = a.wahl || [];
   const mehrere = f.mehrere;
@@ -128,7 +151,7 @@ function frage(a, fehler) {
   if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern." + letzteZaehlt(a);
   zeigen(kopf(a),
     el("div", { class: "mit-uhr" }, zaehler(a), uhr(f)),
-    el("h1", { class: "frage" }, f.text), bildZurFrage(f),
+    el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
     el("div", { class: "antworten" + (f.typ === "wahr-falsch" ? " zwei" : "") }, knoepfe),
     mehrere && el("button", { class: "haupt", disabled: !auswahl.length || unveraendert, onclick: () => abschicken(f.nr, auswahl) },
       gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
@@ -142,7 +165,10 @@ const letzteZaehlt = (a) => (a.tempoMax && !a.frage.amNaechsten ? " Für das Tem
 zeitUm = () => {
   if (!ansicht || ansicht.phase !== "frage") return;
   const f = ansicht.frage;
-  if (zumTippen(f)) {
+  if (zumOrdnen(f)) {
+    const wahl = ordnenWahl(f, auswahl); // auch angefangen: Jede richtige Stelle zählt
+    if (wahl.some((w) => w >= 0) && wahl.join() !== (ansicht.wahl || []).join()) abschicken(f.nr, wahl);
+  } else if (zumTippen(f)) {
     if (entwurf.trim() && entwurf.trim() !== (ansicht.eingabe || "")) abschicken(f.nr, [], entwurf);
   } else if (f.mehrere && auswahl.length && auswahl.slice().sort().join() !== (ansicht.wahl || []).join()) {
     abschicken(f.nr, auswahl);
@@ -162,13 +188,16 @@ function aufloesung(a, fehler) {
   const dabei = meine.length || a.eingabe;
   const titel = !dabei ? "Keine Antwort abgegeben"
     : f.amNaechsten ? (a.warRichtig ? "Am nächsten dran!" : a.plus ? "Nah dran!" : "Andere waren näher dran")
-    : a.warRichtig ? "Richtig!" : "Leider falsch";
+    : a.warRichtig ? "Richtig!"
+    : zumOrdnen(f) && ordnenStellen(f, meine) ? "Teilweise richtig: " + ordnenStellen(f, meine) + " von " + f.folge.length
+    : "Leider falsch";
   zeigen(kopf(a), a.ueben && zaehler(a),
-    el("section", { class: "urteil " + (a.warRichtig || a.plus ? "gut" : "schlecht"), role: "status" }, titel,
+    el("section", { class: "urteil " + (a.warRichtig || a.plus || zumOrdnen(f) && ordnenStellen(f, meine) ? "gut" : "schlecht"), role: "status" }, titel,
       a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte")),
       a.plusTempo && el("div", { class: "davon" }, "davon " + a.plusTempo + " für dein Tempo")),
-    el("h1", { class: "frage" }, f.text), bildZurFrage(f),
-    zumTippen(f) ? el("div", {}, loesung(f), a.eingabe && el("p", {}, "Deine Antwort: ", el("strong", {}, a.eingabe + (f.einheit ? " " + f.einheit : ""))))
+    el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
+    zumOrdnen(f) ? ordnenAufloesung(f, meine)
+    : zumTippen(f) ? el("div", {}, loesung(f), a.eingabe && el("p", {}, "Deine Antwort: ", el("strong", {}, a.eingabe + (f.einheit ? " " + f.einheit : ""))))
     : el("ol", { class: "antworten" }, f.antworten.map((text, i) => {
       const richtig = f.richtig.includes(i);
       return el("li", { class: "antwort farbe" + i + (richtig ? " richtig" : " falsch") },

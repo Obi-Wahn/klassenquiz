@@ -46,8 +46,10 @@ type Server struct {
 	sitzungen   map[string]string      // Token der Lehrkraft -> Kennung der PIN
 	fehlversuch map[string]*versuche   // je IP-Adresse
 
-	einreichung    einreichung // eingereichte Fragen der Klasse, siehe pool.go
-	einreichFehler error
+	aufdeckWecker   *time.Timer // Bild aufdecken: nächstes Teil
+	verdeckteBilder verdeckteBilder
+	einreichung     einreichung // eingereichte Fragen der Klasse, siehe pool.go
+	einreichFehler  error
 }
 
 func neuerServer(quizOrdner string, pin *pinSpeicher, port int, adresse string) *Server {
@@ -70,6 +72,7 @@ func (s *Server) routen() http.Handler {
 		einreichSeite: "einreichen.html", "/lehrkraft/fragen": "fragen.html", "/web/einreichen.js": "einreichen.js",
 		"/web/fragen.js": "fragen.js", "/web/fragenfelder.js": "fragenfelder.js",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
+		"/web/fragearten.js": "fragearten.js", "/web/artenfelder.js": "artenfelder.js", "/web/fragearten.css": "fragearten.css",
 		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/uhr.js": "uhr.js", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
@@ -86,6 +89,7 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/schueler/einreichen", s.einreichen)
 	mux.HandleFunc("POST /api/schueler/ueben", s.ueben)
 	mux.HandleFunc("GET /api/bild/{name}", s.bildDerFrage)
+	mux.HandleFunc("GET /api/ton/{name}", s.tonDerFrage)
 	mux.HandleFunc("GET /api/beamer/live", s.beamerLive)
 	mux.HandleFunc("GET /api/lehrkraft/live", s.lehrkraftLive)
 	mux.HandleFunc("POST /api/lehrkraft/anmelden", s.anmelden)
@@ -106,6 +110,9 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("GET /api/lehrkraft/faecher", s.nurLehrkraft(s.faecher))
 	mux.HandleFunc("GET /api/lehrkraft/bild", s.nurLehrkraft(s.bildVorschau))
 	mux.HandleFunc("POST /api/lehrkraft/bild", s.nurLehrkraft(s.bildHochladen))
+	mux.HandleFunc("GET /api/lehrkraft/ton", s.nurLehrkraft(s.tonVorschau))
+	mux.HandleFunc("POST /api/lehrkraft/ton", s.nurLehrkraft(s.tonHochladen))
+	mux.HandleFunc("POST /api/lehrkraft/aufdecken", s.nurLehrkraft(s.aufdeckenSteuern))
 	mux.HandleFunc("GET /api/lehrkraft/fragen", s.nurLehrkraft(s.fragenLaden))
 	mux.HandleFunc("POST /api/lehrkraft/einreichen", s.nurLehrkraft(s.einreichenSchalten))
 	mux.HandleFunc("POST /api/lehrkraft/aufnehmen", s.nurLehrkraft(s.aufnehmen))
@@ -126,6 +133,8 @@ func (s *Server) routen() http.Handler {
 			grenze = maxQuizGroesse
 		case "/api/lehrkraft/bild":
 			grenze = maxBildGroesse
+		case "/api/lehrkraft/ton":
+			grenze = maxTonGroesse
 		case "/api/schueler/einreichen", "/api/lehrkraft/aufnehmen", "/api/lehrkraft/pool-aendern":
 			grenze = maxFrageGroesse
 		case "/api/lehrkraft/uebernehmen":
@@ -558,6 +567,7 @@ func (s *Server) weiter(w http.ResponseWriter, r *http.Request) {
 	// Mit dem Stand überspringt ein Doppelklick keine Frage
 	if s.spiel != nil && ein.Stand == s.spiel.stand() {
 		s.spiel.weiter()
+		s.aufdeckenPlanen()
 		s.weckerStellen()
 		s.melden()
 	}
@@ -566,6 +576,7 @@ func (s *Server) weiter(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) beenden(w http.ResponseWriter, r *http.Request) {
 	s.spiel = nil // Namen und Antworten sind damit gelöscht
+	s.aufdeckenPlanen()
 	s.melden()
 	antworten(w, http.StatusOK, map[string]bool{"ok": true})
 }

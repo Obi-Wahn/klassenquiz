@@ -74,6 +74,9 @@ func (s *Spiel) auswertung() []frageAuswertung {
 		f := &s.quiz.Fragen[nr]
 		w := frageAuswertung{Nr: nr, Text: f.Text, Loesung: loesungText(f),
 			NurSchaetzung: f.Typ == typSchaetzen && f.Toleranz == nil}
+		if f.zumOrdnen() {
+			w.Loesung = s.ordnungText(nr, nil)
+		}
 		var tipps []float64
 		falsch := map[string]int{}
 		wortlaut := map[string]string{} // wie es zuerst jemand schrieb
@@ -92,6 +95,9 @@ func (s *Spiel) auswertung() []frageAuswertung {
 				continue
 			}
 			text := antwortText(f, a)
+			if f.zumOrdnen() {
+				text = s.ordnungText(nr, &a)
+			}
 			schluessel := text
 			if f.Typ == typText {
 				schluessel = vereinfacht(text)

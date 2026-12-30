@@ -16,7 +16,7 @@ import (
 
 // Quizze kopieren und mit Kollegen austauschen.
 //
-// Eine Austauschdatei ist ein ZIP mit quiz.txt und den Bildern im Ordner bilder. Sie heißt
+// Eine Austauschdatei ist ein ZIP mit quiz.txt, den Bildern im Ordner bilder und den Tönen im Ordner toene. Sie heißt
 // .klassenquiz, weil Safari auf dem Mac heruntergeladene .zip-Dateien gleich auspackt.
 const (
 	austauschEndung = ".klassenquiz"
@@ -86,13 +86,16 @@ func (s *Server) quizWeitergeben(w http.ResponseWriter, r *http.Request) {
 	err := ablegen(austauschQuiz, quizSchreiben(e.quiz))
 	drin := map[string]bool{}
 	for _, f := range e.quiz.Fragen {
-		if f.Bild == "" || drin[f.Bild] || err != nil {
-			continue
-		}
-		drin[f.Bild] = true
-		var roh []byte
-		if roh, _, err = s.bildLesen(f.Bild); err == nil {
-			err = ablegen(bilderOrdner+"/"+f.Bild, roh)
+		for _, d := range s.dateienVon(&f) {
+			pfad := d.ordner + "/" + *d.name
+			if *d.name == "" || drin[pfad] || err != nil {
+				continue
+			}
+			drin[pfad] = true
+			var roh []byte
+			if roh, _, err = d.lesen(*d.name); err == nil {
+				err = ablegen(pfad, roh)
+			}
 		}
 	}
 	if err == nil {
@@ -111,8 +114,9 @@ func (s *Server) quizWeitergeben(w http.ResponseWriter, r *http.Request) {
 
 var errKeineAustauschdatei = errors.New("Das ist keine Quiz-Datei. Möglich sind Dateien mit der Endung " + austauschEndung + " oder .txt.")
 
-// auspacken liest eine Austauschdatei oder eine einzelne Textdatei. bilder ist nil bei einer Textdatei.
-func auspacken(roh []byte) (text []byte, bilder map[string][]byte, err error) {
+// auspacken liest eine Austauschdatei oder eine einzelne Textdatei. dateien enthält Bilder und Töne
+// mit Ordner im Namen und ist nil bei einer Textdatei.
+func auspacken(roh []byte) (text []byte, dateien map[string][]byte, err error) {
 	if !bytes.HasPrefix(roh, []byte("PK\x03\x04")) {
 		if bytes.IndexByte(roh, 0) >= 0 {
 			return nil, nil, errKeineAustauschdatei
@@ -123,16 +127,15 @@ func auspacken(roh []byte) (text []byte, bilder map[string][]byte, err error) {
 	if err != nil {
 		return nil, nil, errKeineAustauschdatei
 	}
-	bilder = map[string][]byte{}
+	dateien = map[string][]byte{}
 	rest := int64(maxAustausch) // auch ausgepackt: Ein kleines ZIP kann riesig werden
 	for _, d := range paket.File {
-		name, istBild := strings.CutPrefix(d.Name, bilderOrdner+"/")
-		if d.Name != austauschQuiz && (!istBild || !bildnameGueltig(name)) {
+		ordner, name, inOrdner := strings.Cut(d.Name, "/")
+		grenze := map[string]int64{bilderOrdner: maxBildGroesse, tonOrdner: maxTonGroesse}[ordner]
+		if d.Name == austauschQuiz {
+			grenze = maxQuizGroesse
+		} else if grenze == 0 || !inOrdner || !dateinameGueltig(name) {
 			continue
-		}
-		grenze := int64(maxQuizGroesse)
-		if istBild {
-			grenze = maxBildGroesse
 		}
 		quelle, err := d.Open()
 		if err != nil {
@@ -147,8 +150,8 @@ func auspacken(roh []byte) (text []byte, bilder map[string][]byte, err error) {
 			return nil, nil, errors.New("Die Datei ist zu groß.")
 		}
 		rest -= int64(len(inhalt))
-		if istBild {
-			bilder[name] = inhalt
+		if inOrdner {
+			dateien[d.Name] = inhalt
 		} else {
 			text = inhalt
 		}
@@ -156,7 +159,7 @@ func auspacken(roh []byte) (text []byte, bilder map[string][]byte, err error) {
 	if text == nil {
 		return nil, nil, errKeineAustauschdatei
 	}
-	return text, bilder, nil
+	return text, dateien, nil
 }
 
 func (s *Server) quizUebernehmen(w http.ResponseWriter, r *http.Request) {
@@ -165,7 +168,7 @@ func (s *Server) quizUebernehmen(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusBadRequest, "Die Datei kam nicht vollständig an.")
 		return
 	}
-	text, bilder, err := auspacken(roh)
+	text, dateien, err := auspacken(roh)
 	if err != nil {
 		ablehnen(w, http.StatusUnprocessableEntity, err.Error())
 		return
@@ -182,44 +185,61 @@ func (s *Server) quizUebernehmen(w http.ResponseWriter, r *http.Request) {
 	if q.Titel = einzeilig(q.Titel); q.Titel == "" {
 		q.Titel = "Quiz ohne Titel"
 	}
-	// Erst alles prüfen, dann speichern. Bilder bekommen den Namen nach ihrem Inhalt,
-	// damit sie kein anderes Bild mit gleichem Namen ersetzen.
+	// Erst alles prüfen, dann speichern. Bilder und Töne bekommen den Namen nach ihrem Inhalt,
+	// damit sie keine andere Datei mit gleichem Namen ersetzen.
 	neu := map[string][]byte{}
 	for i := range q.Fragen {
-		f := &q.Fragen[i]
-		if f.Bild == "" {
-			continue
-		}
-		inhalt, da := bilder[f.Bild]
-		if !da {
-			if _, _, err := s.bildLesen(f.Bild); bilder == nil && err == nil {
-				continue // Textdatei, deren Bild schon hier liegt
+		for _, d := range s.dateienVon(&q.Fragen[i]) {
+			if *d.name == "" {
+				continue
 			}
-			ablehnen(w, http.StatusUnprocessableEntity, fmt.Sprintf("Zu Frage %d fehlt das Bild „%s“. Am besten die Datei über „Weitergeben“ erstellen lassen, dann sind die Bilder dabei.", i+1, f.Bild))
-			return
+			inhalt, da := dateien[d.ordner+"/"+*d.name]
+			if !da {
+				if _, _, err := d.lesen(*d.name); dateien == nil && err == nil {
+					continue // Textdatei, deren Bild oder Ton schon hier liegt
+				}
+				ablehnen(w, http.StatusUnprocessableEntity, fmt.Sprintf("Zu Frage %d fehlt %s „%s“. Am besten die Datei über „Weitergeben“ erstellen lassen, dann ist alles dabei.", i+1, d.was, *d.name))
+				return
+			}
+			endung := d.endung(inhalt)
+			if endung == "" {
+				ablehnen(w, http.StatusUnprocessableEntity, fmt.Sprintf("Zu Frage %d: %s ist keine passende Datei (möglich sind %s).", i+1, d.was, d.moeglich))
+				return
+			}
+			*d.name = d.vorn + pruefsumme(inhalt)[:20] + endung
+			neu[filepath.Join(s.quizOrdner, d.ordner, *d.name)] = inhalt
 		}
-		endung := bildtypen[http.DetectContentType(inhalt)]
-		if endung == "" {
-			ablehnen(w, http.StatusUnprocessableEntity, fmt.Sprintf("Das Bild zu Frage %d ist kein Bild (möglich sind JPG, PNG, WebP und GIF).", i+1))
-			return
-		}
-		f.Bild = "bild-" + pruefsumme(inhalt)[:20] + endung
-		neu[f.Bild] = inhalt
 	}
-	ordner := filepath.Join(s.quizOrdner, bilderOrdner)
-	if len(neu) > 0 {
-		err = os.MkdirAll(ordner, 0o755)
-	}
-	for name, inhalt := range neu {
+	for pfad, inhalt := range neu {
 		if err == nil {
-			err = dateiSchreiben(filepath.Join(ordner, name), inhalt)
+			err = os.MkdirAll(filepath.Dir(pfad), 0o755)
+		}
+		if err == nil {
+			err = dateiSchreiben(pfad, inhalt)
 		}
 	}
 	if err != nil {
-		ablehnen(w, http.StatusInternalServerError, "Die Bilder ließen sich nicht speichern: "+err.Error())
+		ablehnen(w, http.StatusInternalServerError, "Die Bilder und Töne ließen sich nicht speichern: "+err.Error())
 		return
 	}
 	s.neuAblegen(w, q)
+}
+
+// beilage ist ein Bild oder Ton zu einer Frage. name zeigt auf das Feld der Frage.
+type beilage struct {
+	name                        *string
+	ordner, vorn, was, moeglich string
+	lesen                       func(string) ([]byte, string, error)
+	endung                      func([]byte) string
+}
+
+func (s *Server) dateienVon(f *Frage) []beilage {
+	return []beilage{
+		{&f.Bild, bilderOrdner, "bild-", "das Bild", "JPG, PNG, WebP und GIF", s.bildLesen,
+			func(roh []byte) string { return bildtypen[http.DetectContentType(roh)] }},
+		{&f.Ton, tonOrdner, "ton-", "der Ton", "MP3, M4A, AAC und WAV", s.tonLesen,
+			func(roh []byte) string { _, endung := tonTyp(roh); return endung }},
+	}
 }
 
 // faecher nennt dem Editor die Fächer und Klassen, die es schon gibt, als Vorschläge beim Tippen.

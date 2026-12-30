@@ -29,7 +29,7 @@ func (s *Spiel) punkte(t *Teilnehmer, nr int) int {
 	if s.hatRichtig(t, nr) {
 		return punkteRichtig + s.tempoBonus(t, nr)
 	}
-	return 0
+	return s.teilpunkte(t, nr)
 }
 
 // schaetzPunkte wertet einen Tipp nach seinem Abstand zur Lösung.

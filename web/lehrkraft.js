@@ -145,9 +145,22 @@ function bereit(a) {
       filterfeld("fach", "Fach", "Alle Fächer", faecher), filterfeld("klasse", "Klasse", "Alle Klassen", klassen)),
     quizze.length > 0 && !sichtbar.length && el("p", {}, "Dafür gibt es noch kein Quiz."),
     gruppen.map(([f, g]) => [faecher.length > 0 && el("h2", {}, f || "Ohne Fach"), el("ul", { class: "liste" }, g.map(quizzeile))]).flat(),
-    el("p", { class: "leise" }, "„Weitergeben“ lädt ein Quiz samt Bildern als eine Datei herunter, zum Beispiel für eine Mail an Kollegen. Dort kommt sie mit „Quiz-Datei übernehmen“ in die Liste."),
+    el("p", { class: "leise" }, "„Weitergeben“ lädt ein Quiz samt Bildern und Tönen als eine Datei herunter, zum Beispiel für eine Mail an Kollegen. Dort kommt sie mit „Quiz-Datei übernehmen“ in die Liste."),
     el("p", { class: "leise" }, "Die Quizze liegen als Textdateien in diesem Ordner. Von Hand hineingelegte Dateien erscheinen hier nach ein paar Sekunden."),
     el("p", { class: "pfad" }, a.ordner));
+}
+
+// Bild aufdecken: Es läuft von selbst, die Lehrkraft kann eingreifen.
+function aufdeckknoepfe(a) {
+  const f = a.frage;
+  if (!f.teile) return false;
+  const fertig = f.aufgedeckt >= f.teile;
+  return el("div", { class: "aufdecken" },
+    el("span", { class: "leise" }, fertig ? "Das ganze Bild ist zu sehen." : f.aufgedeckt + " von " + f.teile + " Teilen sichtbar"
+      + (f.takt && !f.angehalten ? ", alle " + mehrzahl(f.takt, "Sekunde", "Sekunden") + " eins mehr" : "")),
+    !fertig && el("button", { class: "klein", onclick: () => tun("aufdecken", { stand: a.stand }) }, "Nächstes Teil zeigen"),
+    !fertig && f.takt > 0 && el("button", { class: "klein", onclick: () => tun("aufdecken", { stand: a.stand, angehalten: !f.angehalten }) },
+      f.angehalten ? "Weiter aufdecken" : "Anhalten"));
 }
 
 function spiel(a) {
@@ -169,7 +182,7 @@ function spiel(a) {
       el("p", {}, "Code ", el("strong", { class: "code" }, a.code))),
     f && el("section", { class: "karte breit" },
       el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
-      el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)), bildZurFrage(f), antwortbereich(f, a.geantwortet),
+      el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)), bildZurFrage(f), aufdeckknoepfe(a), tonZurFrage(f), antwortbereich(f, a.geantwortet),
       el("p", {}, ergebnissatz(f, a.geantwortet, a.anzahl))),
     a.phase === "zwischenstand" && el("h1", {}, "Zwischenstand"),
     a.phase === "siegerehrung" && el("h1", {}, "Siegerehrung"),

@@ -1,0 +1,31 @@
+# Reihenfolge, Zuordnen, Hörfrage und Bild aufdecken. Töne liegen im Ordner „toene“ neben dieser Datei.
+
+Titel: Beispiel: Ordnen, Hören, Aufdecken
+
+# Die Nummern geben die richtige Reihenfolge an, die Klasse sieht sie gemischt.
+Frage: Sortiere die Erfindungen, die älteste zuerst.
+1. Rad
+2. Buchdruck mit beweglichen Lettern
+3. Dampfmaschine
+4. Telefon
+5. Internet
+
+Frage: Welche Hauptstadt gehört zu welchem Land?
+Paar: Frankreich = Paris
+Paar: Italien = Rom
+Paar: Spanien = Madrid
+Paar: Polen = Warschau
+
+# Mit „Ton auf Geräten: ja“ lässt sich der Ton auch auf den Schülergeräten abspielen.
+Frage: Welches Kinderlied beginnt so?
+Ton: beispiel-lied.mp3
+- Hänschen klein
++ Alle meine Entchen
+- Der Mond ist aufgegangen
+- Bruder Jakob
+
+# Alle 5 Sekunden erscheint ein Teil mehr. Mit „Aufdecken: von Hand“ bestimmt die Lehrkraft das Tempo.
+Frage: Was ist hier zu sehen?
+Bild: beispiel-aufdecken.png
+Aufdecken: 5
+Lösung: Leuchtturm

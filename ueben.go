@@ -66,7 +66,7 @@ func (s *Spiel) falsche(t *Teilnehmer) []int {
 		return liste
 	}
 	for nr := range s.quiz.Fragen {
-		if s.punkte(t, nr) == 0 {
+		if s.punkte(t, nr) == 0 || s.quiz.Fragen[nr].zumOrdnen() && !s.hatRichtig(t, nr) {
 			liste = append(liste, nr)
 		}
 	}
@@ -81,6 +81,8 @@ func (s *Spiel) uebungsquiz() *Quiz {
 	q.Fragen = slices.Clone(q.Fragen)
 	for nr := range q.Fragen {
 		f := &q.Fragen[nr]
+		f.Aufdecken = 0            // allein gleich das ganze Bild
+		f.TonGeraete = f.Ton != "" // vorne läuft nichts mehr mit
 		if f.Typ != typSchaetzen || f.Toleranz != nil {
 			continue
 		}

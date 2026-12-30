@@ -83,12 +83,15 @@ func (s *Server) einreichenInfo(w http.ResponseWriter, r *http.Request) {
 		"fach": s.einreichung.Fach, "klasse": s.einreichung.Klasse, "thema": s.einreichung.Thema})
 }
 
-// vonSchuelern lässt nur durch, was die Lehrkraft in Ruhe prüfen kann: kurze Texte, keine Bilder, keine Notizen.
+// vonSchuelern lässt nur durch, was die Lehrkraft in Ruhe prüfen kann: kurze Texte, keine Bilder und Töne, keine Notizen.
 func (e frageEingabe) vonSchuelern() (frageEingabe, error) {
 	sauber := frageEingabe{Typ: e.Typ, Text: nameSaeubern(e.Text), Richtig: e.Richtig,
 		Zahl: e.Zahl, Toleranz: e.Toleranz, Einheit: nameSaeubern(e.Einheit)}
 	for _, a := range e.Antworten {
 		sauber.Antworten = append(sauber.Antworten, nameSaeubern(a))
+	}
+	for _, l := range e.Links {
+		sauber.Links = append(sauber.Links, nameSaeubern(l))
 	}
 	for _, l := range e.Loesungen {
 		sauber.Loesungen = append(sauber.Loesungen, nameSaeubern(l))
@@ -103,7 +106,7 @@ func (e frageEingabe) vonSchuelern() (frageEingabe, error) {
 	switch {
 	case zuLang(500, f.Text):
 		err = errors.New("Die Frage ist zu lang.")
-	case zuLang(200, f.Antworten...):
+	case zuLang(200, f.Antworten...), zuLang(200, f.Links...):
 		err = errors.New("Eine Antwort ist zu lang.")
 	case zuLang(maxEingabe, f.Loesungen...):
 		err = fmt.Errorf("Eine Antwort zum Eintippen darf höchstens %d Zeichen haben.", maxEingabe)
@@ -282,6 +285,11 @@ func (s *Server) geprueft(w http.ResponseWriter, e *frageEingabe) *Frage {
 			err = errors.New("Das Bild fehlt. Bitte neu auswählen")
 		}
 	}
+	if err == nil && f.Ton != "" {
+		if _, _, fehler := s.tonLesen(f.Ton); fehler != nil {
+			err = errors.New("Der Ton fehlt. Bitte neu auswählen")
+		}
+	}
 	if err == nil {
 		err = f.Zuordnung.pruefen()
 	}
@@ -372,6 +380,6 @@ func (s *Server) poolStelleAendern(w http.ResponseWriter, r *http.Request, weg b
 		ablehnen(w, http.StatusInternalServerError, "Das Speichern hat nicht geklappt: "+err.Error())
 		return
 	}
-	s.bilderAufraeumen()
+	s.dateienAufraeumen()
 	antworten(w, http.StatusOK, map[string]bool{"ok": true})
 }
