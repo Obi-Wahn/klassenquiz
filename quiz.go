@@ -39,7 +39,15 @@ type Frage struct {
 	Einheit  string
 
 	Loesungen []string // eingetippte Antwort: alles, was als richtig gilt
+	Zuordnung          // nur im Fragenpool
 	Notizen   []string // Zeilen mit #, damit der Editor sie nicht verliert
+}
+
+// Zuordnung hilft, eine Frage im Fragenpool wiederzufinden. Beim Quiz stehen Fach und Klasse im Kopf.
+type Zuordnung struct {
+	Fach   string `json:"fach"`
+	Klasse string `json:"klasse"` // mehrere mit Komma
+	Thema  string `json:"thema"`
 }
 
 type Quiz struct {
@@ -110,7 +118,10 @@ func bildnameGueltig(name string) bool {
 //	Lösung: Eiffelturm
 //
 // „+“ steht vor richtigen, „-“ vor falschen Antworten. Zeilen mit „#“ sind Notizen.
-func quizLesen(roh []byte) (*Quiz, error) {
+func quizLesen(roh []byte) (*Quiz, error) { return fragenLesen(roh, false) }
+
+// fragenLesen erlaubt im Fragenpool zusätzlich „Fach:“, „Klasse:“ und „Thema:“ unter jeder Frage.
+func fragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 	roh = bytes.TrimPrefix(roh, []byte("\xef\xbb\xbf"))
 	if !utf8.Valid(roh) {
 		return nil, errors.New("die Datei bitte mit der Kodierung UTF-8 speichern")
@@ -155,6 +166,9 @@ func quizLesen(roh []byte) (*Quiz, error) {
 			q.Notizen, notizen = append(q.Notizen, notizen...), nil
 			continue
 		case "fach:", "klasse:":
+			if frage != nil && imPool {
+				break // siehe unten
+			}
 			if frage != nil {
 				return nil, fehler("„Fach:“ und „Klasse:“ stehen oben vor der ersten Frage")
 			}
@@ -229,6 +243,15 @@ func quizLesen(roh []byte) (*Quiz, error) {
 			}
 			frage.Typ = typText
 			frage.Loesungen = append(frage.Loesungen, wert)
+		case "fach:":
+			frage.Fach = einzeilig(wert)
+		case "klasse:":
+			frage.Klasse = klasseSaeubern(wert)
+		case "thema:":
+			if !imPool {
+				return nil, fehler("„Thema:“ gibt es nur im Fragenpool")
+			}
+			frage.Thema = einzeilig(wert)
 		case "bild:":
 			if wert == "" {
 				return nil, fehler("Hier fehlt der Name der Bilddatei")
@@ -270,6 +293,11 @@ func quizSchreiben(q *Quiz) []byte {
 			zeile(n)
 		}
 		zeile("Frage:", f.Text)
+		for _, z := range [][2]string{{"Fach:", f.Fach}, {"Klasse:", f.Klasse}, {"Thema:", f.Thema}} {
+			if z[1] != "" {
+				zeile(z[0], z[1])
+			}
+		}
 		if f.Bild != "" {
 			zeile("Bild:", f.Bild)
 		}

@@ -282,6 +282,8 @@ type ansicht struct {
 	Quizze         []quizEintrag `json:"quizze,omitempty"`
 	Ordner         string        `json:"ordner,omitempty"`
 	Fehler         string        `json:"fehler,omitempty"`
+	Eingereicht    int           `json:"eingereicht,omitempty"` // ungeprüfte Fragen der Klasse
+	Einreichen     bool          `json:"einreichen,omitempty"`  // Einreichen ist offen (auch Schüler)
 	// nur Schüler
 	Name       string `json:"name,omitempty"`
 	Wahl       []int  `json:"wahl,omitempty"`

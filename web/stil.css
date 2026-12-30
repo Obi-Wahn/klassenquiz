@@ -131,3 +131,18 @@ input[type=file]:focus-visible + .knopf { outline: 3px solid #e39a00; outline-of
 @media (min-width: 60rem) { .beamer .rangliste.lang { columns: 2; column-gap: 1em; } }
 @media (min-width: 90rem) { .beamer .rangliste.lang { columns: 3; column-gap: 1em; } }
 .bildknoepfe label { margin: 0; }
+
+/* Fragen der Klasse und Fragenpool */
+.editor h3 { font-size: 1.15rem; margin: 0 auto 0 0; }
+.karte > h2:first-child { margin-top: 0; }
+.klein-qr { width: 11rem; min-width: 0; }
+.zahlen.gleich { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.zahlen.gleich p { grid-column: 1 / -1; }
+.pool li { flex-wrap: wrap; }
+.pool li.offen { display: block; padding: 0; border: 0; }
+.pool li.offen .karte { margin: 0; }
+.pool label.text { margin: 0; flex: 1 1 14rem; }
+.pool label.text .leise { display: block; font-weight: 400; }
+.zuordnung { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.zuordnung select { width: 100%; }
+.speicherleiste:has(> p:empty:only-child) { display: none; }
