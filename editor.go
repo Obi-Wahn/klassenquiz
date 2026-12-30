@@ -32,6 +32,7 @@ type frageEingabe struct {
 	Loesungen []string `json:"loesungen"`
 	Zeit      int      `json:"zeit"` // Sekunden, 0: wie beim Quiz, -1: ohne
 	Notizen   []string `json:"notizen"`
+	Zuordnung          // nur im Fragenpool
 }
 
 type quizEingabe struct {
@@ -58,7 +59,7 @@ func notizenSaeubern(notizen []string) []string {
 }
 
 func (e *frageEingabe) frage() (*Frage, error) {
-	f := &Frage{Typ: e.Typ, Text: einzeilig(e.Text), Bild: e.Bild, Zeit: e.Zeit, Notizen: notizenSaeubern(e.Notizen)}
+	f := &Frage{Typ: e.Typ, Text: einzeilig(e.Text), Bild: e.Bild, Zeit: e.Zeit, Zuordnung: e.Zuordnung.sauber(), Notizen: notizenSaeubern(e.Notizen)}
 	if f.Text == "" {
 		return nil, errors.New("Hier fehlt der Text der Frage")
 	}
@@ -125,7 +126,7 @@ func (e *frageEingabe) frage() (*Frage, error) {
 
 func eingabeAus(f Frage) frageEingabe {
 	e := frageEingabe{Typ: f.Typ, Text: f.Text, Bild: f.Bild, Zeit: f.Zeit, Antworten: f.Antworten, Richtig: f.Richtig,
-		Einheit: f.Einheit, Loesungen: f.Loesungen, Notizen: f.Notizen}
+		Einheit: f.Einheit, Loesungen: f.Loesungen, Notizen: f.Notizen, Zuordnung: f.Zuordnung}
 	if f.Typ == typSchaetzen {
 		e.Zahl = zahlText(f.Zahl)
 		if f.Toleranz != nil {
@@ -209,6 +210,7 @@ func (s *Server) quizSpeichern(w http.ResponseWriter, r *http.Request) {
 			antworten(w, http.StatusUnprocessableEntity, map[string]any{"fehler": err.Error(), "frage": i})
 			return
 		}
+		f.Zuordnung = Zuordnung{} // gehört zum Fragenpool, das Quiz hat seine eigene
 		q.Fragen = append(q.Fragen, *f)
 	}
 
@@ -355,7 +357,7 @@ func (s *Server) bildHochladen(w http.ResponseWriter, r *http.Request) {
 
 var hochgeladen = regexp.MustCompile(`^bild-[0-9a-f]{20}\.(jpg|png|webp|gif)$`)
 
-// bilderAufraeumen löscht hochgeladene Bilder, die kein Quiz mehr nennt. Von Hand abgelegte bleiben,
+// bilderAufraeumen löscht hochgeladene Bilder, die weder ein Quiz noch der Fragenpool nennt. Von Hand abgelegte bleiben,
 // ebenso Bilder des letzten Tages: Sie können zu einem noch nicht gespeicherten Quiz gehören.
 func (s *Server) bilderAufraeumen() {
 	ordner := filepath.Join(s.quizOrdner, bilderOrdner)
@@ -386,6 +388,11 @@ func (s *Server) bilderAufraeumen() {
 		}
 		genannt.Write(roh)
 	}
+	pool, err := os.ReadFile(s.daneben(poolDatei))
+	if err != nil && !os.IsNotExist(err) {
+		return
+	}
+	genannt.Write(pool)
 	if s.spiel != nil {
 		genannt.Write(quizSchreiben(s.spiel.quiz))
 	}

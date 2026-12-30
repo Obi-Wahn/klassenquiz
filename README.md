@@ -7,10 +7,11 @@
 - **Fünf Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen
 - **Frageneditor** im Browser, dazu zwei Beispiel-Quizze zum Ausprobieren
 - **Zeitlimit** je Frage mit Countdown, dazu **Tempo-Punkte** für schnelle richtige Antworten
+- **Fragen der Klasse:** Kinder reichen eigene Fragen ein, die Lehrkraft prüft sie und sammelt sie im **Fragenpool**
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
 - **Üben nach dem Quiz:** Jedes Kind geht die Fragen in seinem Tempo noch einmal durch
 - **Auswertung** für die Lehrkraft: Welche Fragen fielen schwer? Auf Wunsch als Datei ohne Namen
-- **Datensparsam:** Spitznamen genügen, Namen und Antworten werden nicht gespeichert
+- **Datensparsam:** Spitznamen genügen, Antworten werden nicht gespeichert, Namen nur freiwillig [bei eingereichten Fragen](#fragen-der-klasse) bis zur Prüfung
 - Läuft unter **Windows, macOS, Linux und auf dem Raspberry Pi**, allein oder mit der [Schulapp-Zentrale](#mit-der-schulapp-zentrale)
 
 | So sieht es die Klasse | So entsteht eine Frage |
@@ -23,9 +24,10 @@
 2. [Mit der Schulapp-Zentrale](#mit-der-schulapp-zentrale)
 3. [Ablauf im Unterricht](#ablauf-im-unterricht)
 4. [Eigene Quizze](#eigene-quizze)
-5. [Optionen](#optionen)
-6. [Entwickeln](#entwickeln)
-7. [Lizenz](#lizenz)
+5. [Fragen der Klasse](#fragen-der-klasse)
+6. [Optionen](#optionen)
+7. [Entwickeln](#entwickeln)
+8. [Lizenz](#lizenz)
 
 ## Starten
 
@@ -84,7 +86,8 @@ Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse lös
 | Seite | Für wen |
 | --- | --- |
 | `/schueler` | die Klasse |
-| `/lehrkraft` | Steuerung und Frageneditor, mit PIN |
+| `/schueler/frage` | eigene Fragen einreichen, solange es offen ist |
+| `/lehrkraft` | Steuerung, Frageneditor und Fragenpool, mit PIN |
 | `/beamer` | Anzeige für alle, ohne PIN |
 
 ## Eigene Quizze
@@ -138,6 +141,19 @@ Lösung: Tour Eiffel
 ```
 
 `+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. `Fach:` und `Klasse:` stehen vor der ersten Frage und sind freiwillig. `Zeit:` nennt das Zeitlimit in Sekunden, vor der ersten Frage für das ganze Quiz, sonst für eine Frage (`Zeit: ohne` nimmt sie aus). `Tempo: aus` vor der ersten Frage schaltet die Tempo-Punkte ab. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
+
+## Fragen der Klasse
+
+Zur Vorbereitung kann die Klasse eigene Fragen mit Antworten einreichen:
+
+1. Auf der Seite der Lehrkraft **Fragen der Klasse und Fragenpool** öffnen, auf Wunsch Fach, Klasse und Thema eintragen und **Einreichen öffnen**.
+2. Die Klasse scannt den QR-Code oder gibt Adresse und Code ein. Das geht im selben Netz, solange das Programm läuft, auch über mehrere Tage.
+3. Jede Frage **prüfen**: ändern, **In den Fragenpool aufnehmen** oder **Ablehnen**. Bis dahin sieht sie sonst niemand.
+4. Im Fragenpool Fragen ankreuzen und daraus ein **neues Quiz** erstellen. In ein vorhandenes Quiz kommen sie im Editor mit **Aus dem Fragenpool**.
+
+<img src="docs/bilder/einreichen.png" width="50%" alt="Gerät eines Kindes: Formular mit Frage, vier Antworten, Haken bei der richtigen, Code und freiwilligem Namen">
+
+Möglich sind vier Antworten, wahr oder falsch, Schätzfrage und Antwort eintippen. Bilder kann nur die Lehrkraft beim Prüfen ergänzen. Der Name ist freiwillig. Er steht bis zur Prüfung in `daten/eingereicht.json` und wird beim Aufnehmen oder Ablehnen gelöscht. Der Fragenpool liegt als Textdatei in `daten/fragenpool.txt`, im selben Format wie ein Quiz, dazu `Fach:`, `Klasse:` und `Thema:` je Frage.
 
 ## Optionen
 

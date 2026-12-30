@@ -18,3 +18,17 @@ func klassenTeilen(text string) []string {
 }
 
 func klasseSaeubern(text string) string { return strings.Join(klassenTeilen(text), ", ") }
+
+func (z Zuordnung) sauber() Zuordnung {
+	return Zuordnung{einzeilig(z.Fach), klasseSaeubern(z.Klasse), einzeilig(z.Thema)}
+}
+
+func (z Zuordnung) String() string {
+	var teile []string
+	for _, t := range []string{z.Fach, z.Klasse, z.Thema} {
+		if t != "" {
+			teile = append(teile, t)
+		}
+	}
+	return strings.Join(teile, " · ")
+}

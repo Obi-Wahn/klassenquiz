@@ -52,6 +52,9 @@ function kopf(a) {
 }
 
 function beitreten() {
+  // Nur der Hinweis hat sich geändert: Schon Getipptes bleibt stehen
+  const schonDa = document.getElementById("einreichen");
+  if (schonDa) { schonDa.hidden = !ansicht.einreichen; return; }
   const code = new URLSearchParams(location.search).get("code") || "";
   const meldung = el("p", { class: "fehler", role: "alert" });
   const feldCode = el("input", { id: "code", inputmode: "numeric", autocomplete: "off", maxlength: 6, required: true, value: code });
@@ -74,7 +77,9 @@ function beitreten() {
     el("h1", {}, "Mitmachen beim Quiz"),
     el("label", { for: "code" }, "Code vom Beamer"), feldCode,
     el("label", { for: "name" }, "Dein Spitzname"), feldName,
-    meldung, knopf));
+    meldung, knopf),
+    el("p", { id: "einreichen", class: "zentriert", hidden: !ansicht.einreichen },
+      el("a", { class: "knopf", href: "/schueler/frage" }, "Eigene Frage einreichen")));
   (code ? feldName : feldCode).focus();
 }
 

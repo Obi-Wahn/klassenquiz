@@ -5,6 +5,11 @@ verbinden("/api/beamer/live", (a) => {
       el("p", {}, "Es ist noch kein Quiz gestartet.")));
   }
   if (a.phase === "warten") return warten(a);
+  if (a.phase === "einreichen") {
+    return zeigen(el("h1", {}, "Reicht eure eigenen Fragen ein!"), a.titel && el("p", {}, el("strong", {}, a.titel)),
+      einladung(a, "/api/qr.svg?einreichen&code="),
+      el("p", { class: "leise" }, a.anzahl ? mehrzahl(a.anzahl, "Frage wartet", "Fragen warten") + " auf die Prüfung" : "Noch ist keine Frage da."));
+  }
   if (a.phase === "zwischenstand") {
     const liste = a.rangliste || [];
     return zeigen(el("h1", {}, "Zwischenstand"), tabelle(liste),
@@ -27,17 +32,21 @@ verbinden("/api/beamer/live", (a) => {
 
 const ohneHttp = (adresse) => adresse.replace(/^http:\/\//, "");
 
+function einladung(a, qr) {
+  return el("div", { class: "einladung" },
+    el("img", { class: "qr", src: qr + a.code, alt: "QR-Code zum Mitmachen" }),
+    el("div", {},
+      el("p", {}, "QR-Code scannen oder im Browser öffnen:"),
+      el("p", { class: "adresse" }, ohneHttp(a.adresse)),
+      el("p", {}, "Code"),
+      el("p", { class: "code" }, a.code)));
+}
+
 function warten(a) {
   const namen = a.teilnehmer || [];
   zeigen(
     el("h1", {}, a.titel),
-    el("div", { class: "einladung" },
-      el("img", { class: "qr", src: "/api/qr.svg?code=" + a.code, alt: "QR-Code zum Mitmachen" }),
-      el("div", {},
-        el("p", {}, "QR-Code scannen oder im Browser öffnen:"),
-        el("p", { class: "adresse" }, ohneHttp(a.adresse)),
-        el("p", {}, "Code"),
-        el("p", { class: "code" }, a.code))),
+    einladung(a, "/api/qr.svg?code="),
     a.tempoMax && el("p", {}, tempoHinweis(a)),
     el("p", { class: "leise" }, namen.length ? mehrzahl(a.anzahl, "ist", "sind") + " dabei" : "Noch ist niemand dabei."),
     el("ul", { class: "namen" }, namen.map((t) => el("li", {}, t.name))));

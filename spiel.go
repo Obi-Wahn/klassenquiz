@@ -292,8 +292,10 @@ type ansicht struct {
 	Quizze         []quizEintrag     `json:"quizze,omitempty"`
 	Ordner         string            `json:"ordner,omitempty"`
 	Fehler         string            `json:"fehler,omitempty"`
-	Auswertung     []frageAuswertung `json:"auswertung,omitempty"` // schwerste Frage zuerst
-	Uebende        int               `json:"uebende,omitempty"`    // so viele üben gerade
+	Eingereicht    int               `json:"eingereicht,omitempty"` // ungeprüfte Fragen der Klasse
+	Einreichen     bool              `json:"einreichen,omitempty"`  // Einreichen ist offen (auch Schüler)
+	Auswertung     []frageAuswertung `json:"auswertung,omitempty"`  // schwerste Frage zuerst
+	Uebende        int               `json:"uebende,omitempty"`     // so viele üben gerade
 	// nur Schüler
 	Name       string        `json:"name,omitempty"`
 	Wahl       []int         `json:"wahl,omitempty"`
