@@ -363,10 +363,8 @@ func (s *Server) bildDerFrage(w http.ResponseWriter, r *http.Request) {
 	name := ""
 	var sichtbar []int
 	s.mu.Lock()
-	if s.spiel != nil {
-		if spiel := s.spiel.zuMarke(r.PathValue("name")); spiel != nil {
-			name, sichtbar = spiel.frage().Bild, spiel.sichtbar()
-		}
+	if spiel := s.spielZuMarke(r.PathValue("name")); spiel != nil {
+		name, sichtbar = spiel.frage().Bild, spiel.sichtbar()
 	}
 	s.mu.Unlock()
 	if sichtbar != nil {

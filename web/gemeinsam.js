@@ -1,6 +1,10 @@
 "use strict";
 // Kein crypto.randomUUID, navigator.clipboard o. ä.: Das gibt es über http:// im Schulnetz nicht.
 
+// Kennung der Demo, wenn die Lehrkraft Beamer oder Schülergerät dort ansieht (demo.js), sonst null
+const demo = new URLSearchParams(location.search).get("demo");
+const demoLive = (seite) => "/api/lehrkraft/demo/live/" + seite + "?demo=" + encodeURIComponent(demo);
+
 // Baut ein Element. Texte kommen immer als Text hinein, nie als HTML.
 function el(art, eigenschaften, ...kinder) {
   const e = document.createElement(art);

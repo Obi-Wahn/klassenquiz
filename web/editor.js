@@ -15,12 +15,21 @@ const quizname = el("span", { class: "name" });
 const titel = el("input", { type: "text", id: "titel", maxlength: 100, oninput: () => { quiz.titel = titel.value; merken(); } });
 const speicherknopf = el("button", { type: "button", class: "haupt", onclick: speichern }, "Speichern");
 
-const uploads = () => { speicherknopf.disabled = laeuft > 0; };
+// Die Demo zeigt, was gespeichert ist. Mit offenen Änderungen wird darum vorher gespeichert.
+const demoknopf = el("button", { type: "button", onclick: async () => {
+  if (geaendert || !quiz.datei) await speichern();
+  if (geaendert || !quiz.datei) return; // die Meldung dazu steht in der Leiste
+  location.href = "/lehrkraft/demo?" + new URLSearchParams({ datei: quiz.datei, frage: Math.max(0, quiz.fragen.indexOf(aktiv)) + 1 });
+} }, "Demo");
+const demoText = () => { demoknopf.textContent = geaendert || !quiz.datei ? "Speichern und Demo" : "Demo"; };
+
+const uploads = () => { speicherknopf.disabled = demoknopf.disabled = laeuft > 0; };
 
 window.addEventListener("beforeunload", (e) => { if (geaendert) e.preventDefault(); });
 
 function merken() {
   geaendert = true;
+  demoText();
   if (sicher) { sicher = ""; zeichnen(); }
   if (!textmodus) listeZeichnen();
   melden("Noch nicht gespeichert.");
@@ -203,7 +212,7 @@ async function speichern() {
   } catch (e) {
     geaendert = true;
     melden(e.knoten || e.message, true);
-  } finally { speicherknopf.disabled = laeuft > 0; }
+  } finally { speicherknopf.disabled = laeuft > 0; demoText(); }
 }
 
 function frageFehler(f, text) {
@@ -234,9 +243,10 @@ const vorschlaege = (id) => el("datalist", { id }, (bekannt[id] || []).map((w) =
 
 function aufbauen() {
   titel.value = quiz.titel;
+  demoText();
   zeigen(
     el("header", { class: "kopf speicherkopf" }, el("a", { href: "/lehrkraft" }, "← Quizze"), quizname,
-      el("span", { class: "schub" }), modusKnopf(), status, speicherknopf),
+      el("span", { class: "schub" }), modusKnopf(), status, demoknopf, speicherknopf),
     textmodus ? el("div", { class: "geteilt textseite" }, textansicht()) : el("div", { class: "geteilt bearbeiten" }, liste, bereich));
   listeZeichnen();
   if (!textmodus) zeichnen();
@@ -283,7 +293,7 @@ function quizfelder() {
     merken();
     return;
   }
-  if (quiz.datei && quiz.fragen.length) aktiv = quiz.fragen[0];
+  if (quiz.datei && quiz.fragen.length) aktiv = quiz.fragen[Number(adresse.get("frage")) - 1] || quiz.fragen[0];
   aufbauen();
   if (quiz.fragen.length && !quiz.datei) merken();
   if (adresse.get("ansicht") === "text") return zumText();

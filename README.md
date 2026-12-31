@@ -6,6 +6,7 @@
 
 - **Neun Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen, Reihenfolge, Zuordnen, Hörfrage und ein Bild, das stückweise aufgedeckt wird
 - **Frageneditor** im Browser, auf Wunsch ganz [als Text](#als-text-schreiben), dazu drei Beispiel-Quizze zum Ausprobieren
+- **Demo** zum Prüfen: das Quiz vorher allein durchgehen, mit Beamer und Schülergerät nebeneinander
 - **Zeitlimit** je Frage mit Countdown, dazu **Tempo-Punkte** für schnelle richtige Antworten
 - **Fragen der Klasse:** Kinder reichen eigene Fragen ein, die Lehrkraft prüft sie und sammelt sie im **Fragenpool**
 - **Läuft von selbst weiter:** Auflösung, sobald alle geantwortet haben, nach dem Zwischenstand die nächste Frage, mit einstellbarer Wartezeit und Pause
@@ -139,6 +140,15 @@ Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Auf
 **Bild aufdecken:** Das Bild hat 16 Teile, eins ist gleich zu sehen. Die übrigen erscheinen von selbst im eingestellten Takt oder auf Knopfdruck der Lehrkraft. Verdeckte Teile sind auch auf den Schülergeräten nicht abrufbar. Beim Üben ist gleich das ganze Bild da.
 
 <img src="docs/bilder/aufdecken.png" width="70%" alt="Bild aufdecken auf dem Beamer: Einige der 16 Teile sind sichtbar, darin Stücke eines Leuchtturms, die übrigen sind dunkel">
+
+### Vorher prüfen: die Demo
+
+**Demo** in der Quizliste oder im Editor zeigt das Quiz so, wie die Klasse es sieht: links der Beamer, rechts ein Schülergerät (iPad quer, hochkant oder Handy). Mit **Lösung zeigen** und **Nächste Frage** oder den Pfeiltasten geht es Schritt für Schritt durch alle Fragen, die Nummern springen direkt zu einer.
+
+- Auf dem Schülergerät lässt sich wirklich antworten, zum Beispiel um zu prüfen, ob eine getippte Schreibweise gilt.
+- **In eigenem Fenster** öffnet die Beamer-Ansicht der Demo getrennt. Auf den echten Beamer geschoben, zeigt sie, ob alles bis in die letzte Reihe lesbar ist.
+- **Diese Frage bearbeiten** führt in den Editor und von dort mit **Demo** oder **Speichern und Demo** wieder zurück.
+- Ein Zeitlimit läuft sichtbar mit, löst aber nicht auf, und Bilder deckt nur der Knopf auf. Die Demo ändert weder das Quiz noch eine laufende Runde.
 
 ### Ordnen, kopieren, importieren und exportieren
 

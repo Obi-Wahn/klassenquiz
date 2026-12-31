@@ -6,7 +6,8 @@ let ohneBild = "";     // letzte Ansicht ohne den Stand beim Aufdecken
 let entwurf = "";      // getippte, noch nicht abgeschickte Antwort
 
 let live, anmeldefehler = "";
-ausDerZentrale().then((f) => { anmeldefehler = f; live = verbinden("/api/schueler/live", empfangen); });
+if (demo) live = verbinden(demoLive("schueler"), empfangen);
+else ausDerZentrale().then((f) => { anmeldefehler = f; live = verbinden("/api/schueler/live", empfangen); });
 
 // Die Lösung kommt hier so spät wie auf dem Beamer, sonst wäre die Spannung vorne weg.
 function empfangen(a) {
@@ -40,7 +41,7 @@ function ansichtNeu(a) {
   ansicht = a;
   zeichnen();
   const feld = document.getElementById("eingabe");
-  if (neu && feld) feld.focus();
+  if (neu && feld && !demo) feld.focus(); // in der Demo bleibt der Fokus auf ihren Knöpfen
   if (neu && a.ueben) {
     window.scrollTo(0, 0);
     const weiter = document.getElementById("weiter");
@@ -226,7 +227,7 @@ zeitUm = () => {
 
 async function abschicken(nr, wahl, text) {
   try {
-    await senden("/api/schueler/antwort", { frage: nr, wahl, text });
+    await senden(demo ? "/api/lehrkraft/demo/antwort" : "/api/schueler/antwort", { demo: demo || undefined, frage: nr, wahl, text });
   } catch (f) {
     if (ansicht.phase === "frage") zeichnen(f.message);
   }
@@ -251,7 +252,7 @@ function aufloesung(a, fehler) {
       const richtig = f.richtig.includes(i);
       return el("li", { class: "antwort farbe" + i + (richtig ? " richtig" : " falsch") },
         el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text),
-        el("span", { class: "ergebnis" }, richtig && el("span", { class: "haken" }, "✓ richtig"), meine.includes(i) && " deine Antwort"));
+        el("span", { class: "ergebnis" }, richtig && el("span", { class: "haken" }, "✓ richtig"), meine.includes(i) && " deine\u00a0Antwort"));
     })),
     uebenWeiter(a, fehler)));
 }

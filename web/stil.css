@@ -92,6 +92,9 @@ li.richtig, .lehrkraft li.richtig { border-color: var(--gut); background: var(--
 .balken { position: absolute; left: 0; top: 0; bottom: 0; background: var(--farbe); opacity: var(--balken); }
 li.richtig .balken { background: var(--gut-voll); }
 .ergebnis { white-space: nowrap; }
+/* „✓ richtig deine Antwort“ bricht lieber um, als die Antwort zu zerteilen */
+.schueler li .ergebnis { white-space: normal; text-align: right; flex: 0 1 min-content; }
+.schueler li .ergebnis .haken { white-space: nowrap; }
 .haken { color: var(--gut); font-weight: 700; }
 .urteil { margin-top: 1rem; padding: 1rem; border-radius: .9rem; color: #fff; text-align: center; font-size: 1.5rem; font-weight: 700; }
 .gut { background: var(--gut-voll); } .schlecht { background: var(--schlecht-voll); }
@@ -408,3 +411,28 @@ summary { font-weight: 600; cursor: pointer; }
 .klassenwahl h2 { margin: 0; }
 .klassenwahl .aktionen { margin: .7rem 0; }
 .klassenwahl button[aria-pressed=true] { background: var(--haupt); border-color: var(--haupt); color: var(--haupt-text); }
+
+/* Demo: Beamer und Schülergerät verkleinert, in echter Bildschirmgröße gerechnet */
+.demo main { grid-template-rows: auto 1fr; padding-bottom: 0; }
+.demo main > .demoseite { grid-column: 1 / -1; display: flex; flex-direction: column; padding-block: 1rem 0; }
+.demoseite > p { margin: 0 0 .8rem; }
+.demoleiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.5rem; }
+.demoleiste .umschalter { margin: 0; }
+.demoleiste .umschalter button { border-radius: 0; margin-left: -2px; }
+.demoleiste .umschalter button:first-child { border-radius: .7rem 0 0 .7rem; margin-left: 0; }
+.demoleiste .umschalter button:last-child { border-radius: 0 .7rem .7rem 0; }
+.demofragen { display: flex; flex-wrap: wrap; gap: .4rem; }
+.demofragen button { min-width: 2.75rem; padding-inline: .5rem; }
+.demofragen button[aria-current] { background: var(--haupt); border-color: var(--haupt); color: var(--haupt-text); }
+.demobilder { display: grid; gap: 1rem 2rem; margin: 1rem 0; }
+.demobilder > section { min-width: 0; }
+.demobilder .titelzeile { margin-bottom: .5rem; min-height: 2.75rem; }
+.demobilder h2 { margin: 0 auto 0 0; }
+.demobilder select { font: inherit; min-height: 2.75rem; padding: .3rem .6rem; border: 2px solid var(--rand); border-radius: .6rem; color: inherit; }
+.bildschirm { overflow: hidden; margin: 0 auto; border-radius: .5rem; box-shadow: 0 0 0 2px var(--rand); }
+.bildschirm iframe { display: block; border: 0; transform-origin: 0 0; }
+.demoangaben { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; min-height: 2.75rem; }
+.demoangaben > .knopf { margin-left: auto; }
+.demoangaben p { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .demoleiste .umschalter { width: 100%; } .demoleiste .umschalter button { padding-inline: .4rem; } .demo .fest .haupt { padding-inline: 1.1rem; } }
+@media (min-width: 56rem) { .demobilder:not(.einzeln) { grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); } }
