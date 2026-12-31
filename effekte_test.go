@@ -24,8 +24,11 @@ func TestEffekteSchalten(t *testing.T) {
 	l.soll(http.StatusOK, "/api/lehrkraft/effekte", `{"bilder":false}`)
 	kind.live("/api/schueler/live", func(a ansicht) bool { return a.Phase == phaseWarten && !a.Effekte })
 
+	l.soll(http.StatusOK, "/api/lehrkraft/effekte", `{"aufloesen":5}`)
+	l.soll(http.StatusUnprocessableEntity, "/api/lehrkraft/effekte", `{"weiter":-1}`)
+
 	// Die Wahl übersteht einen Neustart
-	if nochmal := neuerServer(s.quizOrdner, s.pin, 8500, ""); nochmal.effekte != (effekte{}) {
+	if nochmal := neuerServer(s.quizOrdner, s.pin, 8500, ""); nochmal.effekte != (effekte{Aufloesen: 5, Weiter: 10}) {
 		t.Errorf("nach dem Neustart: %+v", nochmal.effekte)
 	}
 }

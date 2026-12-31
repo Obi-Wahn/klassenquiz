@@ -2,6 +2,7 @@
 let ansicht = null;
 let meldung = "";
 let sicher = ""; // Knopf, der auf die Bestätigung wartet
+let gewechselt = 0; // Schaltet das Quiz von selbst weiter, soll ein Tippen im selben Moment nicht gleich noch einen Schritt auslösen
 
 // Beim Start öffnet das Programm die Seite mit einem Einmal-Schlüssel hinter #
 const schluessel = (location.hash.match(/^#k=([A-Z0-9]+)$/) || [])[1];
@@ -14,7 +15,7 @@ const angemeldet = schluessel
 let live;
 angemeldet.then(() => {
   live = verbinden("/api/lehrkraft/live", (a) => {
-    if (!ansicht || ansicht.stand !== a.stand || ansicht.phase !== a.phase) { sicher = ""; meldung = ""; }
+    if (!ansicht || ansicht.stand !== a.stand || ansicht.phase !== a.phase) { sicher = ""; meldung = ""; gewechselt = Date.now(); }
     ansicht = a;
     zeichnen();
   });
@@ -236,7 +237,9 @@ function spiel(a) {
           el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)),
           loesungVorab(a), bildZurFrage(f), aufdeckknoepfe(a), tonZurFrage(f), antwortbereich(f, a.geantwortet),
           geloest(f) && el("p", {}, ergebnissatz(f, a.geantwortet, a.anzahl))),
-        a.phase === "zwischenstand" && el("h1", {}, "Zwischenstand"),
+        a.phase === "zwischenstand" && el("div", { class: "mit-uhr standkopf" }, el("h1", {}, "Zwischenstand"), weiterUhr(a, "Nächste Frage in")),
+        a.pausiert && !ende && el("p", { class: "leise", role: "status" }, "Pausiert: Es geht nur von Hand weiter."),
+        a.phase === "frage" && a.weiterUm && el("p", { class: "haken", role: "status" }, "Alle haben geantwortet. Gleich kommt die Auflösung."),
         a.phase === "siegerehrung" && el("h1", {}, "Siegerehrung"),
         ende && el("h1", {}, "Ergebnis"),
         podest(a.podest),
@@ -246,14 +249,27 @@ function spiel(a) {
         auswertung(a.auswertung),
         el("div", { class: "aktionen fest" }, beenden,
           f && f.ende && el("button", { onclick: () => tun("uhr-stoppen", { stand: a.stand }) }, "Uhr stoppen"),
-          naechster && el("button", { class: "haupt", onclick: () => tun("weiter", { stand: a.stand }) }, naechster))),
+          (a.pausiert || a.weiterUm) && el("button", { onclick: () => tun("pausieren", { pausiert: !a.pausiert }) }, a.pausiert ? "Automatik fortsetzen" : "Pausieren"),
+          naechster && el("button", { class: "haupt", onclick: () => Date.now() - gewechselt > 500 && tun("weiter", { stand: a.stand }) }, naechster))),
       el("aside", { class: "seite" }, ende ? [el("h2", {}, "Tabelle"), tabelle(a.rangliste, a.fragen)] : teilnehmerliste(a), !ende && effektschalter(a))));
+}
+
+// Knöpfe statt Auswahlliste: Die Liste ginge bei jeder neuen Antwort der Klasse wieder zu
+function wartezeit(feld, jetzt, text, sekunden) {
+  if (jetzt && !sekunden.includes(jetzt)) sekunden = sekunden.concat(jetzt).sort((a, b) => a - b);
+  return el("div", { class: "wartezeit", role: "group", "aria-label": text }, el("p", {}, text),
+    [0].concat(sekunden).map((s) => el("button", { type: "button", class: "klein", "aria-pressed": String(s === jetzt),
+      onclick: () => tun("effekte", { [feld]: s }) }, s ? s + " s" : "Aus")));
 }
 
 function effektschalter(a) {
   const knopf = (feld, an, text) => el("button", { type: "button", class: "klein", "aria-pressed": String(Boolean(an)),
     onclick: () => tun("effekte", { [feld]: !an }) }, text + (an ? " an" : " aus"));
-  return el("div", { class: "effektschalter" }, el("h2", {}, "Effekte"),
+  return el("div", { class: "effektschalter" }, el("h2", {}, "Von selbst weiter"),
+    wartezeit("aufloesen", a.autoAufloesen || 0, "Auflösen, wenn alle verbundenen Geräte geantwortet haben, nach", [3, 5, 10]),
+    wartezeit("weiter", a.autoWeiter || 0, "Vom Zwischenstand zur nächsten Frage nach", [5, 10, 20, 30]),
+    el("button", { type: "button", class: "klein", "aria-pressed": String(Boolean(a.pausiert)), onclick: () => tun("pausieren", { pausiert: !a.pausiert }) }, a.pausiert ? "Fortsetzen" : "Pausieren"),
+    el("h2", {}, "Effekte"),
     el("div", { class: "aktionen" }, knopf("toene", a.toene, "Töne"), knopf("bilder", a.effekte, "Bildeffekte")),
     el("p", { class: "leise" }, "Die Töne kommen aus dem Gerät mit der Beamer-Ansicht. Steht dort „Töne einschalten“, einmal darauf klicken."));
 }

@@ -31,9 +31,10 @@ type Teilnehmer struct {
 	ID        int
 	Name      string
 	token     string
-	kind      string // Kennung aus der Kinderliste der Schulapp-Zentrale, sonst leer
-	ohneCode  bool   // kam über die Klasse herein, siehe zentrale.go
-	verbunden int    // offene Live-Verbindungen
+	kind      string    // Kennung aus der Kinderliste der Schulapp-Zentrale, sonst leer
+	ohneCode  bool      // kam über die Klasse herein, siehe zentrale.go
+	verbunden int       // offene Live-Verbindungen
+	getrennt  time.Time // seitdem ist keine mehr offen
 	antworten map[int]abgabe
 	uebung    *uebung // nach dem Quiz, sonst nil
 }
@@ -67,6 +68,7 @@ type Spiel struct {
 	ende       time.Time       // des Zeitlimits, sonst leer
 	klasse     klasse          // kommt über die Schulapp-Zentrale ohne Code herein, sonst leer
 	entfernt   map[string]bool // Kinder aus der Zentrale, die nur noch mit Code hereinkommen
+	automatik  automatik
 }
 
 func neuesSpiel(q *Quiz) *Spiel {
@@ -126,7 +128,7 @@ func (s *Spiel) aufnehmen(name string, hoechstens int) (*Teilnehmer, error) {
 		return nil, errors.New("Diesen Namen hat schon jemand. Nimm bitte einen anderen.")
 	}
 	s.letzteID++
-	t := &Teilnehmer{ID: s.letzteID, Name: name, token: zufallsText(), antworten: map[int]abgabe{}}
+	t := &Teilnehmer{ID: s.letzteID, Name: name, token: zufallsText(), getrennt: time.Now(), antworten: map[int]abgabe{}}
 	s.teilnehmer = append(s.teilnehmer, t)
 	return t, nil
 }
@@ -320,7 +322,14 @@ type ansicht struct {
 	Podest      []rang              `json:"podest,omitempty"`
 	Toene       bool                `json:"toene,omitempty"`   // Beamer und Lehrkraft
 	Effekte     bool                `json:"effekte,omitempty"` // Bewegung und Pause vor der Lösung
+	// Serverzeit in Millisekunden: Dann geht es von selbst weiter (Beamer und Lehrkraft)
+	WeiterAb int64 `json:"weiterAb,omitempty"`
+	WeiterUm int64 `json:"weiterUm,omitempty"`
 	// nur Lehrkraft
+	// Wartezeiten in Sekunden, 0: nur von Hand
+	AutoAufloesen  int               `json:"autoAufloesen,omitempty"`
+	AutoWeiter     int               `json:"autoWeiter,omitempty"`
+	Pausiert       bool              `json:"pausiert,omitempty"`
 	NaechsterPlatz int               `json:"naechsterPlatz,omitempty"`
 	Stand          string            `json:"stand,omitempty"`
 	Quizze         []quizEintrag     `json:"quizze,omitempty"`
@@ -455,6 +464,7 @@ func (s *Spiel) eingabe(t *Teilnehmer) string {
 func (s *Spiel) gemeinsam() ansicht {
 	a := ansicht{Phase: s.phase, Titel: s.quiz.Titel, Code: s.Code, Klasse: s.klasse.Name, Frage: s.frageAnsicht(true),
 		Anzahl: len(s.teilnehmer), Fragen: len(s.quiz.Fragen), TempoMax: s.tempoMax()}
+	a.WeiterAb, a.WeiterUm = s.automatik.zeiten()
 	for _, t := range s.teilnehmer {
 		_, geantwortet := t.antworten[s.nr]
 		if geantwortet {

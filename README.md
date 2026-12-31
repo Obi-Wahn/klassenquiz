@@ -8,6 +8,7 @@
 - **Frageneditor** im Browser, auf Wunsch ganz [als Text](#als-text-schreiben), dazu drei Beispiel-Quizze zum Ausprobieren
 - **Zeitlimit** je Frage mit Countdown, dazu **Tempo-Punkte** für schnelle richtige Antworten
 - **Fragen der Klasse:** Kinder reichen eigene Fragen ein, die Lehrkraft prüft sie und sammelt sie im **Fragenpool**
+- **Läuft von selbst weiter:** Auflösung, sobald alle geantwortet haben, nach dem Zwischenstand die nächste Frage, mit einstellbarer Wartezeit und Pause
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
 - **Töne und Effekte** auf dem Beamer: Trommelwirbel vor der Lösung, Fanfare und Konfetti für die Sieger, beides abschaltbar
 - **Üben nach dem Quiz:** Jedes Kind geht die Fragen in seinem Tempo noch einmal durch
@@ -75,6 +76,12 @@ PIN, QR-Code und Code vom Beamer gelten weiter, zum Beispiel für Gäste. Namen 
 3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern. **Lösung nur hier zeigen** blendet sie auf der Seite der Lehrkraft schon vorher ein.
 4. Nach der letzten Frage folgt die **Siegerehrung**: Platz 3, 2 und 1 erscheinen nacheinander auf dem Beamer, danach die Tabelle mit allen.
 5. Solange die Tabelle zu sehen ist, kann jedes Kind auf seinem Gerät **üben**: alle Fragen oder nur die falschen, mit der Lösung nach jeder Antwort. Das Ergebnis des Quiz ändert sich dadurch nicht. **Fertig, Ergebnisse löschen** beendet auch das Üben.
+
+**Von selbst weiter:** Haben alle verbundenen Geräte geantwortet, löst das Quiz nach 3 Sekunden auf. So lange lässt sich die letzte Antwort noch ändern, es zählt, was abgeschickt ist. Reißt bei einem Gerät die Verbindung ab, wartet das Quiz 10 Sekunden darauf und macht dann ohne es weiter. Der Zwischenstand bleibt 10 Sekunden stehen, danach kommt die nächste Frage. Die Knöpfe zum Weiterschalten gehen trotzdem jederzeit.
+
+- Unter **Von selbst weiter** auf der Seite der Lehrkraft lassen sich beide Wartezeiten einstellen oder abschalten, auch mitten im Quiz. Die Wahl gilt für alle Quizze und bleibt nach einem Neustart.
+- **Pausieren** hält beides an, bis du es fortsetzt. Danach zählt die Wartezeit von vorn. Ein Zeitlimit läuft dabei weiter, dafür gibt es **Uhr stoppen**.
+- Nach der Auflösung wartet das Quiz immer auf die Lehrkraft, damit Zeit zum Erklären bleibt.
 
 **Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Reihenfolge und Zuordnen gibt es für jede richtige Stelle anteilig Punkte. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
 
