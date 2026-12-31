@@ -2,7 +2,7 @@
 
 **Fragen stellen, die Klasse antwortet im Browser.** Ein Rechner startet das Programm, die Schülerinnen und Schüler machen mit iPad oder Schul-PC im selben Netz mit. Auf ihren Geräten wird nichts installiert, niemand braucht ein Konto. Alles läuft lokal, ohne Cloud.
 
-![Siegerehrung auf dem Beamer: ein Treppchen mit Platz 1, 2 und 3, darüber die Spitznamen, darin die Punkte](docs/bilder/siegerehrung.png)
+![Siegerehrung auf dem Beamer: ein Treppchen mit Platz 1, 2 und 3, darüber die Spitznamen, darin die Punkte, davor fliegt Konfetti](docs/bilder/siegerehrung.png)
 
 - **Neun Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen, Reihenfolge, Zuordnen, Hörfrage und ein Bild, das stückweise aufgedeckt wird
 - **Frageneditor** im Browser, auf Wunsch ganz [als Text](#als-text-schreiben), dazu drei Beispiel-Quizze zum Ausprobieren
@@ -84,6 +84,8 @@ PIN, QR-Code und Code vom Beamer gelten weiter, zum Beispiel für Gäste. Namen 
 - **Pausieren** hält beides an, bis du es fortsetzt. Danach zählt die Wartezeit von vorn. Ein Zeitlimit läuft dabei weiter, dafür gibt es **Uhr stoppen**.
 - Nach der Auflösung wartet das Quiz immer auf die Lehrkraft, damit Zeit zum Erklären bleibt.
 
+<img src="docs/bilder/steuerung.png" width="70%" alt="Seite der Lehrkraft während einer Frage: links die Frage und der Knopf „Auflösen“, rechts, wer noch fehlt und wer fertig ist, darunter die Wartezeiten und die Schalter für Töne und Bildeffekte">
+
 **Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Reihenfolge und Zuordnen gibt es für jede richtige Stelle anteilig Punkte. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `internal/spiel/wertung.go`.
 
 **Tempo:** Wer schnell richtig antwortet, bekommt bis zu 5 Punkte extra. Die Zeit für eine Frage ist in fünf gleiche Abschnitte geteilt: im ersten gibt es 5 Punkte dazu, im zweiten 4, im letzten noch 1. Bei einer Frage ohne Zeitlimit gelten dafür 30 Sekunden, danach bleibt es bei 10 Punkten. Ändert ein Kind seine Antwort, zählt die Zeit der letzten Änderung. Bei Schätzfragen, bei denen die nächste Schätzung gewinnt, zählt nur die Genauigkeit. Für ein Quiz ohne Zeitdruck lässt sich das Tempo im Frageneditor abschalten.
@@ -92,7 +94,7 @@ PIN, QR-Code und Code vom Beamer gelten weiter, zum Beispiel für Gäste. Namen 
 
 Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen eigenen Platz auf seinem Gerät. Die Tabelle am Ende zeigt alle Namen.
 
-<img src="docs/bilder/zwischenstand.png" width="70%" alt="Zwischenstand auf dem Beamer: die ersten fünf mit Platz, Spitzname und Punkten, darunter der Hinweis „Deinen Platz siehst du auf deinem Gerät.“">
+<img src="docs/bilder/zwischenstand.png" width="70%" alt="Zwischenstand auf dem Beamer: die ersten fünf mit Platz, Spitzname und Punkten, oben rechts die Sekunden bis zur nächsten Frage, darunter der Hinweis „Deinen Platz siehst du auf deinem Gerät.“">
 
 **Töne und Effekte:** Vor jeder Frage erscheint auf dem Beamer groß ihre Nummer. Nach **Auflösen** kommt knapp zwei Sekunden Trommelwirbel, dann die Lösung, auf den Geräten der Kinder zur selben Zeit. Bei der Siegerehrung folgen auf den Trommelwirbel Fanfare und Konfetti. Die Seite der Lehrkraft zeigt alles sofort.
 
@@ -144,6 +146,8 @@ Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Auf
 ### Vorher prüfen: die Demo
 
 **Demo** in der Quizliste oder im Editor zeigt das Quiz so, wie die Klasse es sieht: links der Beamer, rechts ein Schülergerät (iPad quer, hochkant oder Handy). Mit **Lösung zeigen** und **Nächste Frage** oder den Pfeiltasten geht es Schritt für Schritt durch alle Fragen, die Nummern springen direkt zu einer.
+
+<img src="docs/bilder/demo.png" width="85%" alt="Demo: links die Beamer-Ansicht, rechts ein iPad mit derselben Frage, darunter die Knöpfe „Zurück“ und „Lösung zeigen“">
 
 - Auf dem Schülergerät lässt sich wirklich antworten, zum Beispiel um zu prüfen, ob eine getippte Schreibweise gilt.
 - **In eigenem Fenster** öffnet die Beamer-Ansicht der Demo getrennt. Auf den echten Beamer geschoben, zeigt sie, ob alles bis in die letzte Reihe lesbar ist.
