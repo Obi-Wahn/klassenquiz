@@ -39,12 +39,15 @@ type Server struct {
 	port            int
 	festeAdresse    string
 	startschluessel string
+	geheimnis       string // von der Schulapp-Zentrale, sonst leer
 
 	mu          sync.Mutex
-	spiel       *Spiel                 // nil, solange kein Quiz läuft
-	hoerer      map[chan struct{}]bool // offene Live-Verbindungen
-	sitzungen   map[string]string      // Token der Lehrkraft -> Kennung der PIN
-	fehlversuch map[string]*versuche   // je IP-Adresse
+	spiel       *Spiel                  // nil, solange kein Quiz läuft
+	hoerer      map[chan struct{}]bool  // offene Live-Verbindungen
+	sitzungen   map[string]lehrSitzung  // Token der Lehrkraft
+	kinder      map[string]*kindSitzung // Token der Schüler, nur aus der Zentrale
+	verbraucht  map[string]int64        // benutzte Einmal-Schlüssel der Zentrale -> Ablauf
+	fehlversuch map[string]*versuche    // je IP-Adresse
 
 	aufdeckWecker   *time.Timer // Bild aufdecken: nächstes Teil
 	verdeckteBilder verdeckteBilder
@@ -55,7 +58,8 @@ type Server struct {
 func neuerServer(quizOrdner string, pin *pinSpeicher, port int, adresse string) *Server {
 	s := &Server{quizOrdner: quizOrdner, pin: pin, port: port, festeAdresse: adresse,
 		startschluessel: zufallsText(), hoerer: map[chan struct{}]bool{},
-		sitzungen: map[string]string{}, fehlversuch: map[string]*versuche{}}
+		sitzungen: map[string]lehrSitzung{}, kinder: map[string]*kindSitzung{}, verbraucht: map[string]int64{},
+		fehlversuch: map[string]*versuche{}}
 	s.einreichungLaden()
 	return s
 }
@@ -79,10 +83,14 @@ func (s *Server) routen() http.Handler {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
 	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, r *http.Request) {
-		antworten(w, http.StatusOK, map[string]any{"name": "Klassenquiz", "version": version})
+		antworten(w, http.StatusOK, map[string]any{"name": "Klassenquiz", "version": version,
+			"zentrale": zentraleVersion, "zentraleAktiv": s.geheimnis != ""})
 	})
 	mux.HandleFunc("GET /api/qr.svg", s.qrCode)
 
+	mux.HandleFunc("POST /api/zentrale/anmelden", s.zentraleAnmelden)
+	mux.HandleFunc("POST /api/zentrale/abmelden", s.zentraleAbmelden)
+	mux.HandleFunc("POST /api/schueler/abmelden", s.kindAbmelden)
 	mux.HandleFunc("GET /api/schueler/live", s.schuelerLive)
 	mux.HandleFunc("POST /api/schueler/beitreten", s.beitreten)
 	mux.HandleFunc("POST /api/schueler/antwort", s.antwort)
@@ -96,6 +104,7 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/anmelden", s.anmelden)
 	mux.HandleFunc("POST /api/lehrkraft/abmelden", s.nurLehrkraft(s.abmelden))
 	mux.HandleFunc("POST /api/lehrkraft/start", s.nurLehrkraft(s.start))
+	mux.HandleFunc("POST /api/lehrkraft/klasse", s.nurLehrkraft(s.klasseWaehlen))
 	mux.HandleFunc("POST /api/lehrkraft/weiter", s.nurLehrkraft(s.weiter))
 	mux.HandleFunc("POST /api/lehrkraft/uhr-stoppen", s.nurLehrkraft(s.uhrStoppen))
 	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
@@ -140,6 +149,8 @@ func (s *Server) routen() http.Handler {
 			grenze = maxTonGroesse
 		case "/api/schueler/einreichen", "/api/lehrkraft/aufnehmen", "/api/lehrkraft/pool-aendern":
 			grenze = maxFrageGroesse
+		case "/api/zentrale/anmelden", "/api/zentrale/abmelden":
+			grenze = 64 << 10 // Admins bringen alle Klassen mit
 		case "/api/lehrkraft/uebernehmen":
 			grenze = maxAustausch
 		}
@@ -322,31 +333,35 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request, bauen func() ansic
 
 func (s *Server) schuelerLive(w http.ResponseWriter, r *http.Request) {
 	token := keks(r, keksSchueler)
-	s.mu.Lock()
-	var ich *Teilnehmer
-	if s.spiel != nil {
-		ich = s.spiel.nachToken(token)
-	}
-	if ich != nil {
-		ich.verbunden++
+	var ich *Teilnehmer // kann erst während der Verbindung dazukommen, siehe vorDemBeitritt
+	bin := func(t *Teilnehmer) {
+		if t == ich {
+			return
+		}
+		if ich != nil {
+			ich.verbunden--
+		}
+		if t != nil {
+			t.verbunden++
+		}
+		ich = t
 		s.melden()
 	}
-	s.mu.Unlock()
-	if ich != nil {
-		defer func() {
-			s.mu.Lock()
-			ich.verbunden--
-			s.melden()
-			s.mu.Unlock()
-		}()
-	}
+	defer func() {
+		s.mu.Lock()
+		bin(nil)
+		s.mu.Unlock()
+	}()
 	s.live(w, r, func() ansicht {
 		if s.spiel != nil {
 			if t := s.spiel.nachToken(token); t != nil {
+				bin(t)
 				return s.spiel.seite(t)
 			}
 		}
-		return ansicht{Phase: "beitreten", Einreichen: s.einreichung.Offen}
+		a, t := s.vorDemBeitritt(token)
+		bin(t)
+		return a
 	})
 }
 
@@ -383,6 +398,7 @@ func (s *Server) lehrkraftLive(w http.ResponseWriter, r *http.Request) {
 		}
 		a := s.spiel.lehrkraftAnsicht()
 		a.Adresse = basis + "/schueler"
+		a.Klassen, a.KlasseID = s.sitzungen[keks(r, keksLehrkraft)].klassen, s.spiel.klasse.ID
 		return a
 	})
 }
@@ -400,16 +416,30 @@ func (s *Server) beitreten(w http.ResponseWriter, r *http.Request) {
 		ablehnen(w, http.StatusConflict, "Gerade läuft kein Quiz. Warte, bis deine Lehrkraft eines startet.")
 		return
 	}
-	if strings.Join(strings.Fields(ein.Code), "") != s.spiel.Code {
+	token := keks(r, keksSchueler)
+	k := s.kindVon(token)
+	// Ein entferntes Kind braucht den Code, darum hier nur Klassen ohne Kinderliste
+	ohneCode := s.ohneCode(k) && k.name == ""
+	if !ohneCode && strings.Join(strings.Fields(ein.Code), "") != s.spiel.Code {
 		ablehnen(w, http.StatusForbidden, "Dieser Code stimmt nicht. Schau noch einmal nach vorne.")
 		return
 	}
 	// Doppelt getippt oder schon dabei: nicht noch einmal anlegen
-	if s.spiel.nachToken(keks(r, keksSchueler)) == nil {
-		t, err := s.spiel.beitreten(ein.Name)
+	if s.spiel.nachToken(token) == nil {
+		var t *Teilnehmer
+		var err error
+		if k != nil && k.name != "" {
+			t, err = s.spiel.kindBeitreten(k, token)
+		} else {
+			t, err = s.spiel.beitreten(ein.Name)
+		}
 		if err != nil {
 			ablehnen(w, http.StatusConflict, err.Error())
 			return
+		}
+		t.ohneCode = ohneCode
+		if k != nil {
+			t.token = token // die Anmeldung der Zentrale gilt auch für das nächste Quiz
 		}
 		keksSetzen(w, keksSchueler, t.token)
 		s.melden()
@@ -446,10 +476,13 @@ func (s *Server) antwort(w http.ResponseWriter, r *http.Request) {
 
 // ---------- Lehrkraft ----------
 
-// angemeldet braucht die gehaltene Sperre. Nach einer neuen PIN gelten alte Anmeldungen nicht mehr.
+// angemeldet braucht die gehaltene Sperre. Nach einer neuen PIN gelten alte Anmeldungen mit PIN nicht mehr.
 func (s *Server) angemeldet(r *http.Request) bool {
-	kennung, ok := s.sitzungen[keks(r, keksLehrkraft)]
-	return ok && kennung != "" && kennung == s.pin.kennung()
+	l, ok := s.sitzungen[keks(r, keksLehrkraft)]
+	if !l.bis.IsZero() {
+		return time.Now().Before(l.bis)
+	}
+	return ok && l.pinKennung != "" && l.pinKennung == s.pin.kennung()
 }
 
 // nurLehrkraft prüft die Anmeldung und hält während der Aktion die Sperre.
@@ -534,7 +567,7 @@ func (s *Server) versuchZaehlen(ip string) error {
 
 func (s *Server) sitzungAnlegen(w http.ResponseWriter) {
 	token := zufallsText()
-	s.sitzungen[token] = s.pin.kennung()
+	s.sitzungen[token] = lehrSitzung{pinKennung: s.pin.kennung()}
 	keksSetzen(w, keksLehrkraft, token)
 	antworten(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -558,6 +591,9 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	for _, e := range liste {
 		if e.Datei == ein.Datei && e.Fehler == "" {
 			s.spiel = neuesSpiel(e.quiz)
+			if klassen := s.sitzungen[keks(r, keksLehrkraft)].klassen; len(klassen) == 1 {
+				s.spiel.klasse = klassen[0]
+			}
 			s.melden()
 			antworten(w, http.StatusOK, map[string]bool{"ok": true})
 			return
@@ -594,6 +630,11 @@ func (s *Server) entfernen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.spiel != nil {
+		for _, t := range s.spiel.teilnehmer {
+			if t.ID == ein.ID && t.kind != "" {
+				s.spiel.entfernt[t.kind] = true
+			}
+		}
 		s.spiel.entfernen(ein.ID)
 		s.melden()
 	}

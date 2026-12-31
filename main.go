@@ -94,6 +94,7 @@ func starten(port int, ordner, adresse string, pin *pinSpeicher, browser bool) e
 	}
 
 	s := neuerServer(quizze, pin, port, adresse)
+	s.geheimnis = os.Getenv(zentraleUmgebung)
 	fmt.Println("Klassenquiz", version, "läuft.")
 	fmt.Printf("  Lehrkraft an diesem Rechner:  http://localhost:%d/lehrkraft\n", port)
 	if ip := s.netzAdresse(); ip != "" {

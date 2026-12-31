@@ -54,6 +54,17 @@ async function senden(pfad, daten) {
   return inhalt;
 }
 
+// Die Schulapp-Zentrale öffnet das Quiz mit einem Einmal-Schlüssel hinter #. Liefert eine Fehlermeldung oder "".
+function ausDerZentrale() {
+  const anfang = "#zentrale=";
+  // Ist die Seite schon offen, ändert sich beim nächsten Öffnen nur das, was hinter # steht
+  addEventListener("hashchange", () => { if (location.hash.startsWith(anfang)) location.reload(); });
+  if (!location.hash.startsWith(anfang)) return Promise.resolve("");
+  const key = location.hash.slice(anfang.length);
+  history.replaceState(null, "", location.pathname + location.search);
+  return senden("/api/zentrale/anmelden", { key }).then(() => "", (f) => f.message);
+}
+
 // Live-Verbindung. Schläft ein iPad ein, reißt sie ab; der Puls des Servers verrät das.
 function verbinden(pfad, beiAnsicht) {
   let quelle, letzterPuls = 0, letzte = null, versuch = 0;

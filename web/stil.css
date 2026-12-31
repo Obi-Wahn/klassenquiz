@@ -379,3 +379,9 @@ summary { font-weight: 600; cursor: pointer; }
 .regeln { display: grid; grid-template-columns: minmax(0, 10rem) 1fr; gap: .4rem 1rem; font-size: .95rem; }
 .regeln dt { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; overflow-wrap: anywhere; }
 .regeln dd { margin: 0; }
+
+/* Klasse aus der Schulapp-Zentrale */
+.klassenwahl { margin-top: 2rem; }
+.klassenwahl h2 { margin: 0; }
+.klassenwahl .aktionen { margin: .7rem 0; }
+.klassenwahl button[aria-pressed=true] { background: var(--haupt); border-color: var(--haupt); color: var(--haupt-text); }

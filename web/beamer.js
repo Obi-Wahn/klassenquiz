@@ -60,6 +60,7 @@ function warten(a) {
   zeigen(einladung(a, "/api/qr.svg?code=",
     el("h1", { class: lang(a.titel, 40) }, a.titel),
     el("p", { class: "leise" }, mehrzahl(a.fragen, "Frage", "Fragen") + "." + (a.tempoMax ? " " + tempoHinweis(a) : "")),
+    a.klasse && el("p", {}, "Klasse " + a.klasse + ": In der Schulapp-Zentrale das Klassenquiz antippen, dann geht es ohne Code."),
     el("p", {}, el("strong", {}, namen.length ? mehrzahl(a.anzahl, "ist", "sind") + " dabei" : "Noch ist niemand dabei.")),
     el("ul", { class: "namen" + (namen.length > 20 ? " viele" : "") }, namen.map((t) => el("li", {}, t.name)))));
 }

@@ -6,9 +6,10 @@ let sicher = ""; // Knopf, der auf die Bestätigung wartet
 // Beim Start öffnet das Programm die Seite mit einem Einmal-Schlüssel hinter #
 const schluessel = (location.hash.match(/^#k=([A-Z0-9]+)$/) || [])[1];
 if (schluessel) history.replaceState(null, "", location.pathname);
+let anmeldefehler = "";
 const angemeldet = schluessel
   ? senden("/api/lehrkraft/anmelden", { schluessel }).catch(() => {})
-  : Promise.resolve();
+  : ausDerZentrale().then((f) => { anmeldefehler = f; });
 
 let live;
 angemeldet.then(() => {
@@ -39,7 +40,7 @@ const fehler = () => meldung && el("p", { class: "fehler", role: "alert" }, meld
 
 function anmelden() {
   const feld = el("input", { id: "pin", type: "password", autocomplete: "current-password", required: true });
-  const text = el("p", { class: "fehler", role: "alert" });
+  const text = el("p", { class: "fehler", role: "alert" }, anmeldefehler);
   zeigen(el("header", { class: "kopf" }, el("span", { class: "name" }, "Klassenquiz"), el("span", { class: "schub" }), modusKnopf()), el("form", {
     class: "karte", onsubmit: async (e) => {
       e.preventDefault();
@@ -228,7 +229,8 @@ function spiel(a) {
         a.phase === "warten" && el("section", {}, el("h1", {}, "Die Klasse macht hier mit"),
           el("p", { class: "adresse" }, a.adresse.replace(/^http:\/\//, "")),
           el("p", {}, "Code ", el("strong", { class: "code" }, a.code)),
-          el("p", { class: "leise" }, "Auf dem Beamer steht dazu ein QR-Code zum Scannen.")),
+          el("p", { class: "leise" }, "Auf dem Beamer steht dazu ein QR-Code zum Scannen."),
+          klassenwahl(a)),
         f && el("section", {},
           el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
           el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)),
@@ -246,6 +248,20 @@ function spiel(a) {
           f && f.ende && el("button", { onclick: () => tun("uhr-stoppen", { stand: a.stand }) }, "Uhr stoppen"),
           naechster && el("button", { class: "haupt", onclick: () => tun("weiter", { stand: a.stand }) }, naechster))),
       el("aside", { class: "seite" }, ende ? [el("h2", {}, "Tabelle"), tabelle(a.rangliste, a.fragen)] : teilnehmerliste(a))));
+}
+
+// Klassen des Kontos aus der Schulapp-Zentrale. Die gewählte kommt ohne Code herein.
+function klassenwahl(a) {
+  if (!a.klassen) return false;
+  const eine = a.klassen.length === 1;
+  return el("div", { class: "klassenwahl" },
+    el("h2", { id: "klassenfrage" }, eine ? "Ohne Code über die Schulapp-Zentrale" : "Welche Klasse spielt?"),
+    el("div", { class: "aktionen", role: "group", "aria-labelledby": "klassenfrage" }, a.klassen.map((k) => {
+      const an = k.id === a.klasseID;
+      return el("button", { "aria-pressed": String(an), onclick: () => tun("klasse", { id: an ? "" : k.id }) }, (an ? "✓ " : "") + k.name);
+    })),
+    el("p", { class: "leise" }, a.klasse ? "Klasse " + a.klasse + " öffnet das Klassenquiz in der Schulapp-Zentrale und ist ohne Code dabei."
+      : "Die gewählte Klasse kommt über die Schulapp-Zentrale ohne Code hinein. Ohne Auswahl gilt für alle der Code."));
 }
 
 // Die Lösung erscheint erst auf Knopfdruck, denn manchmal zeigt der Beamer den Bildschirm der Lehrkraft.
