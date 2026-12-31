@@ -244,6 +244,12 @@ func (s *Server) dateienVon(f *quiz.Frage) []beilage {
 	}
 }
 
+// quizListe nennt dem Editor die Quizze, aus denen sich Fragen übernehmen lassen.
+func (s *Server) quizListe(w http.ResponseWriter, r *http.Request) {
+	liste, _ := quiz.Liste(s.quizOrdner)
+	antworten(w, http.StatusOK, map[string]any{"quizze": slices.DeleteFunc(liste, func(e quiz.Eintrag) bool { return !e.Lesbar })})
+}
+
 // faecher nennt dem Editor die Fächer und Klassen, die es schon gibt, als Vorschläge beim Tippen.
 func (s *Server) faecher(w http.ResponseWriter, r *http.Request) {
 	faecher, klassen := []string{}, []string{}

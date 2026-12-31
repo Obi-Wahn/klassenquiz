@@ -88,6 +88,14 @@ func TestKurzformen(t *testing.T) {
 	}
 }
 
+// So kommt es aus einem KI-Chat: umrahmt, mit einer Leerzeile vor der Erklärung
+func TestAusDemChat(t *testing.T) {
+	q, err := Lesen([]byte("```text\nFrage: A?\n+ x\n- y\n\nErklärung: Weil\nErklaerung: x.\n\nB.\nWahr\n```\n"))
+	if err != nil || len(q.Fragen) != 2 || q.Fragen[0].Erklaerung != "Weil x." || q.Fragen[1].Text != "B." {
+		t.Fatalf("%v %+v", err, q)
+	}
+}
+
 func TestSchaetzungLesen(t *testing.T) {
 	for text, soll := range map[string]string{
 		"330": "330||", "10 000 km": "10.000||km", "-5 °C": "-5||°C", "3,5 % +/- 0,5": "3,5|0,5|%",

@@ -14,14 +14,14 @@ const fuerSchueler = document.body.classList.contains("schueler");
 
 // Alle Felder bleiben erhalten, auch wenn die Frageart zwischendurch wechselt.
 function neueFrage(art) {
-  return { id: naechsteId++, art, weise: "auswahl", text: "", bild: "", antworten: ["", "", "", ""], richtig: [],
+  return { id: naechsteId++, art, weise: "auswahl", text: "", bild: "", erklaerung: "", antworten: ["", "", "", ""], richtig: [],
     wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", fach: "", klasse: "", thema: "", zeit: 0, notizen: [],
     schritte: ["", "", "", ""], paare: [["", ""], ["", ""], ["", ""], ["", ""]], ton: "", tonGeraete: false, takt: "5", vonHand: false };
 }
 
 function vomServer(e) {
   const f = neueFrage(e.typ);
-  Object.assign(f, { text: e.text, bild: e.bild, zahl: e.zahl, toleranz: e.toleranz, genau: e.toleranz !== "", einheit: e.einheit, fach: e.fach, klasse: e.klasse, thema: e.thema, zeit: e.zeit, notizen: e.notizen || [] });
+  Object.assign(f, { text: e.text, bild: e.bild, erklaerung: e.erklaerung || "", zahl: e.zahl, toleranz: e.toleranz, genau: e.toleranz !== "", einheit: e.einheit, fach: e.fach, klasse: e.klasse, thema: e.thema, zeit: e.zeit, notizen: e.notizen || [] });
   f.loesungen = (e.loesungen || []).join("\n");
   if (e.typ === "auswahl") { f.antworten = e.antworten.concat(f.antworten).slice(0, Math.max(4, e.antworten.length)); f.richtig = e.richtig; }
   if (e.typ === "wahr-falsch") f.wahr = e.richtig[0] === 0;
@@ -44,7 +44,7 @@ const dateiFehlt = (f) => (mussBild(f) && !f.bild ? "Hier fehlt das Bild" : f.ar
 
 function zumServer(f) {
   const t = typ(f);
-  return { typ: t, text: f.text, bild: f.bild, notizen: f.notizen, fach: f.fach, klasse: f.klasse, thema: f.thema, zeit: f.zeit, einheit: f.einheit, zahl: f.zahl,
+  return { typ: t, text: f.text, bild: f.bild, erklaerung: f.erklaerung, notizen: f.notizen, fach: f.fach, klasse: f.klasse, thema: f.thema, zeit: f.zeit, einheit: f.einheit, zahl: f.zahl,
     toleranz: f.genau ? f.toleranz.trim() || "0" : "",
     antworten: { auswahl: f.antworten, reihenfolge: f.schritte, zuordnen: f.paare.map((p) => p[1]) }[t] || [],
     links: t === "zuordnen" ? f.paare.map((p) => p[0]) : [],
@@ -78,7 +78,16 @@ function fragenfelder(f, id) {
       radio(id + "weise", "wählt eine Antwort aus", f.weise === "auswahl", () => { f.weise = "auswahl"; merken(); zeichnen(id + "weise0"); }, 0),
       radio(id + "weise", "tippt die Antwort ein", f.weise === "text", () => { f.weise = "text"; merken(); zeichnen(id + "weise1"); }, 1)),
     { auswahl: antwortfelder, "wahr-falsch": wahrFalsch, schaetzen: schaetzfelder, text: loesungsfeld, reihenfolge: schrittfelder, zuordnen: paarfelder }[typ(f)](f, id),
+    erklaerungsfeld(f, id),
   ];
+}
+
+function erklaerungsfeld(f, id) {
+  const feld = el("textarea", { id: id + "erklaerung", rows: 2, maxlength: 300, oninput: () => { f.erklaerung = feld.value; merken(); } });
+  feld.value = f.erklaerung;
+  return el("div", {}, el("label", { class: "feld", for: id + "erklaerung" }, "Erklärung (freiwillig)"), feld,
+    el("p", { class: "leise" }, fuerSchueler ? "Warum stimmt die Antwort? Das erscheint später mit der Lösung."
+      : "Warum stimmt die Antwort? Erscheint erst mit der Lösung, auf dem Beamer, den Geräten und beim Üben."));
 }
 
 function radio(gruppe, text, an, beiWahl, nr) {

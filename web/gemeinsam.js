@@ -134,6 +134,9 @@ function loesung(f) {
     el("p", { class: "gross" }, f.loesung), f.hinweis && el("p", {}, f.hinweis));
 }
 
+// Kommt vom Server erst mit der Lösung
+const erklaerung = (f) => f.erklaerung && el("p", { class: "erklaerung" + lang(f.erklaerung, 160) }, el("strong", {}, "Erklärung: "), f.erklaerung);
+
 // Was Beamer und Lehrkraft unter der Frage zeigen
 function antwortbereich(f, anzahl) {
   if (zumOrdnen(f)) return ordnungsbereich(f, anzahl);

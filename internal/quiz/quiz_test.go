@@ -16,7 +16,7 @@ func TestQuizHinUndZurueck(t *testing.T) {
 		{Typ: TypAuswahl, Text: "# Frage: A?", Antworten: []string{"-9", "+ zwei", "Wahr"}, Richtig: []int{0, 2}, Notizen: []string{"# eins", "#zwei"}},
 		{Typ: TypWahrFalsch, Text: "B", Antworten: []string{"Wahr", "Falsch"}, Richtig: []int{1}, Bild: "ein bild.png"},
 		{Typ: TypSchaetzen, Text: "C", Zahl: -1234567.25, Toleranz: &zehn, Einheit: "°C"},
-		{Typ: TypSchaetzen, Text: "D", Zahl: 0.1},
+		{Typ: TypSchaetzen, Text: "D", Zahl: 0.1, Erklaerung: "Darum: + so"},
 		{Typ: TypText, Text: "E", Loesungen: []string{"Lösung: x", "# y"}, Bild: "b.jpg"},
 	}}
 	zurueck, err := Lesen(Schreiben(q))
@@ -31,6 +31,7 @@ func TestNeueArtenFehler(t *testing.T) {
 		"Frage: A\nSchätzen: 1\nToleranz: -1":   "nicht negativ",
 		"Frage: A\nWahr\nEinheit: m":            "Schätzfrage",
 		"Frage: A\nWahr\nFach: Bio":             "vor der ersten Frage",
+		"Frage: A\nWahr\nErklärung:":            "Text der Erklärung",
 		"Frage: A\n+ x\nLösung: y":              "schon Antworten",
 		"Frage: A\nLösung: y\nBild: ../pin.jpg": "Ordner bilder",
 	} {

@@ -312,6 +312,30 @@ input[type=file]:focus-visible + .knopf { outline: 3px solid var(--fokus); outli
 @media (min-width: 56rem) { .bearbeiten > .seite { position: sticky; top: 3.8rem; align-self: start; height: calc(100vh - 3.8rem); overflow-y: auto; } }
 @media (max-width: 55.99rem) { .fragenliste { max-height: 38vh; overflow-y: auto; } .speicherkopf p { flex: 1; text-align: left; } }
 
+/* Fragen in der Liste verschieben */
+.fragenliste li { display: flex; align-items: stretch; }
+.fragenliste .listenknopf { min-width: 0; }
+.griff { flex: none; display: grid; place-items: center; width: 2.4rem; color: var(--leise); font-size: 1.2rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.griff:hover { color: var(--tinte); }
+.fragenliste.sortiert, .fragenliste.sortiert * { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.fragenliste.sortiert li:not(.gezogen) { transition: transform .15s; }
+.fragenliste .gezogen { position: relative; z-index: 1; background: var(--karte); border-radius: .7rem; box-shadow: 0 .3rem 1.2rem rgb(0 0 0 / .28); }
+@media (prefers-reduced-motion: reduce) { .fragenliste.sortiert li { transition: none !important; } }
+
+/* Erklärung zur Lösung */
+.erklaerung { margin: 1rem 0; padding: .7rem 1rem; border-left: .3rem solid var(--gut); border-radius: .3rem; background: var(--flaeche); overflow-wrap: anywhere; }
+.frageseite > .erklaerung { margin: .2rem 0 1rem; font-size: 1.1rem; }
+.beamer .erklaerung { margin: .7em 0 0; font-size: 1.05em; line-height: 1.35; }
+.beamer .erklaerung.lang { margin-top: .5em; padding-block: .4em; font-size: .85em; }
+
+/* KI-Vorlage und Entwürfe */
+.kivorlage { margin-top: 0; }
+.editor #ki-text { font-size: .9rem; margin-top: .8rem; }
+.kiarten { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 1rem; }
+.entwuerfe { border-color: var(--gold); }
+.entwuerfe h2 { margin-top: 0; }
+.entwuerfe .liste li:last-child { border-bottom: 0; padding-bottom: 0; }
+
 /* Zeitlimit und Tempo */
 .mit-uhr { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
 .mit-uhr > :first-child { flex: 1; min-width: 0; }

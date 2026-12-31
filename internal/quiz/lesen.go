@@ -20,6 +20,7 @@ import (
 //	Frage: Wie heißt die Hauptstadt von Frankreich?
 //	+ Paris
 //	- Lyon
+//	Erklärung: Dort sitzt auch die Regierung.
 //
 //	Frage: Rom liegt in Italien.
 //	Wahr
@@ -44,6 +45,7 @@ import (
 // Bei jeder Frage geht „Ton: lied.mp3“, dazu „Ton auf Geräten: ja“. „Aufdecken: 5“ zeigt
 // ein Bild stückweise, alle 5 Sekunden ein Teil („Aufdecken: von Hand“: nur auf Knopfdruck).
 //
+// „Erklärung:“ ist bei jeder Frage freiwillig und erscheint erst mit der Lösung.
 // „Zeit:“ geht auch bei einer einzelnen Frage, dort auch „Zeit: ohne“.
 // „+“ steht vor richtigen, „-“ vor falschen Antworten. Zeilen mit „#“ sind Notizen.
 //
@@ -81,6 +83,9 @@ func FragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 		zeile = strings.TrimSpace(zeile)
 		if zeile == "" {
 			nachLeerzeile = true
+			continue
+		}
+		if codeZaun.MatchString(zeile) {
 			continue
 		}
 		if zeile[0] == '#' {
@@ -225,6 +230,11 @@ func FragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 				return nil, fehler("„Thema:“ gibt es nur im Fragenpool")
 			}
 			frage.Thema = Einzeilig(wert)
+		case "erklärung:", "erklaerung:":
+			if wert == "" {
+				return nil, fehler("Hier fehlt der Text der Erklärung")
+			}
+			frage.Erklaerung = strings.TrimSpace(frage.Erklaerung + " " + Einzeilig(wert))
 		case "bild:":
 			if wert == "" {
 				return nil, fehler("Hier fehlt der Name der Bilddatei")
