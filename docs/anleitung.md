@@ -11,9 +11,13 @@ Alles zur Bedienung. Installation und erster Start stehen im [README](../README.
 
 1. Auf der Seite der Lehrkraft ein Quiz **starten** und die **Beamer-Ansicht** öffnen (am besten in einem eigenen Fenster auf dem Beamer).
 2. Die Klasse scannt den QR-Code oder öffnet die angezeigte Adresse, gibt Code und Spitznamen ein. [Mit der Schulapp-Zentrale](#anmeldung-über-die-schulapp-zentrale) geht es auch ohne Code.
-3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern. **Lösung nur hier zeigen** blendet sie auf der Seite der Lehrkraft schon vorher ein.
+3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern. **Lösung nur hier zeigen** blendet sie auf der Seite der Lehrkraft schon vorher ein, immer nur für die laufende Frage.
 4. Nach der letzten Frage folgt die **Siegerehrung**: Platz 3, 2 und 1 erscheinen nacheinander auf dem Beamer, danach die Tabelle mit allen.
 5. Solange die Tabelle zu sehen ist, kann jedes Kind auf seinem Gerät **üben**: alle Fragen oder nur die falschen, mit der Lösung nach jeder Antwort. Das Ergebnis des Quiz ändert sich dadurch nicht. **Fertig, Ergebnisse löschen** beendet auch das Üben.
+
+**Kein Netz gefunden:** Steht das statt des QR-Codes da, ist der Rechner mit dem Quiz in keinem Netz. Sobald er im WLAN ist, erscheinen Adresse und QR-Code nach ein paar Sekunden von selbst.
+
+**Wieder hereinkommen:** Kennt ein Gerät sein Kind nicht mehr, zum Beispiel in einem anderen Browser, gibt das Kind Code und Namen noch einmal ein und tippt auf **Das bin ich, ich war schon dabei**. Auf der Seite der Lehrkraft erscheint dann die Frage, ob sie es hereinlässt. Mit **Hereinlassen** spielt es mit seinen Punkten und Antworten weiter. Kinder mit eigenem Namen aus der Schulapp-Zentrale öffnen das Quiz dort einfach noch einmal.
 
 **Von selbst weiter:** Haben alle verbundenen Geräte geantwortet, löst das Quiz nach 3 Sekunden auf. So lange lässt sich die letzte Antwort noch ändern, es zählt, was abgeschickt ist. Reißt bei einem Gerät die Verbindung ab, wartet das Quiz 10 Sekunden darauf und macht dann ohne es weiter. Der Zwischenstand bleibt 10 Sekunden stehen, danach kommt die nächste Frage. Die Knöpfe zum Weiterschalten gehen trotzdem jederzeit.
 
@@ -23,7 +27,7 @@ Alles zur Bedienung. Installation und erster Start stehen im [README](../README.
 
 <img src="bilder/steuerung.png" width="70%" alt="Seite der Lehrkraft während einer Frage: links die Frage und der Knopf „Auflösen“, rechts, wer noch fehlt und wer fertig ist, darunter die Wartezeiten und die Schalter für Töne und Bildeffekte">
 
-**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Reihenfolge und Zuordnen gibt es für jede richtige Stelle anteilig Punkte. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `internal/spiel/wertung.go`.
+**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Fehlt nur etwas, steht auf dem Gerät „Noch nicht vollständig“ statt „Leider falsch“, Punkte gibt es dafür nicht. Bei Reihenfolge und Zuordnen gibt es für jede richtige Stelle anteilig Punkte. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Hat dort niemand geschätzt, darf sie höchstens 10 Prozent danebenliegen. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `internal/spiel/wertung.go`.
 
 **Tempo:** Wer schnell richtig antwortet, bekommt bis zu 5 Punkte extra. Die Zeit für eine Frage ist in fünf gleiche Abschnitte geteilt: im ersten gibt es 5 Punkte dazu, im zweiten 4, im letzten noch 1. Bei einer Frage ohne Zeitlimit gelten dafür 30 Sekunden, danach bleibt es bei 10 Punkten. Ändert ein Kind seine Antwort, zählt die Zeit der letzten Änderung. Bei Schätzfragen, bei denen die nächste Schätzung gewinnt, zählt nur die Genauigkeit. Für ein Quiz ohne Zeitdruck lässt sich das Tempo im Frageneditor abschalten.
 
@@ -39,7 +43,7 @@ Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen ei
 - Unter **Effekte** auf der Seite der Lehrkraft lassen sich **Töne** und **Bildeffekte** einzeln abschalten, auch mitten im Quiz. Ohne Bildeffekte erscheint die Lösung ohne Pause. Die Wahl gilt für alle Quizze und bleibt nach einem Neustart.
 - Geräte, auf denen „Bewegung reduzieren“ eingestellt ist, zeigen weder Konfetti noch Übergänge.
 
-**Auswertung:** Neben der Tabelle sieht die Lehrkraft auf ihrer Seite, welche Fragen schwer waren, die schwerste zuerst, mit dem Anteil richtiger Antworten und dem häufigsten Fehler. Falsche Antworten stehen dort erst, wenn mindestens zwei sie gegeben haben. Bei Schätzfragen, bei denen der nächste Tipp gewinnt, steht statt des Anteils die mittlere Schätzung.
+**Auswertung:** Neben der Tabelle sieht die Lehrkraft auf ihrer Seite, welche Fragen schwer waren, die schwerste zuerst, mit dem Anteil richtiger Antworten und dem häufigsten Fehler. Falsche Antworten stehen dort erst, wenn mindestens zwei sie gegeben haben. Fehlte bei mehreren richtigen Antworten nur etwas, steht dort „unvollständig“ und was gefehlt hat. Bei Wahr oder falsch steht kein häufigster Fehler, weil es nur einen möglichen gibt, und bei Schätzfragen auch nicht. Bei Schätzfragen, bei denen der nächste Tipp gewinnt, steht statt des Anteils die mittlere Schätzung.
 
 <img src="bilder/auswertung.png" width="70%" alt="Auswertung auf der Seite der Lehrkraft: Fragen mit Balken für den Anteil richtiger Antworten, die schwerste oben">
 
@@ -55,7 +59,7 @@ Auf der Seite der Lehrkraft **Neues Quiz** oder bei einem vorhandenen **Bearbeit
 
 | Art | So antwortet die Klasse |
 | --- | --- |
-| Vier Antworten | eine oder mehrere richtige auswählen; leere Felder fallen weg |
+| Vier Antworten | eine oder mehrere richtige auswählen; leere Felder fallen weg, mit **＋ Antwort** gehen bis zu sechs |
 | Wahr oder falsch | auswählen |
 | Schätzfrage | Zahl eintippen. Punkte gibt es für die drei nächsten Schätzungen oder für alle innerhalb einer erlaubten Abweichung |
 | Bilderrätsel | zum Bild eine Antwort auswählen oder eintippen |

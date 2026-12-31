@@ -15,7 +15,7 @@ const angemeldet = schluessel
 let live;
 angemeldet.then(() => {
   live = verbinden("/api/lehrkraft/live", (a) => {
-    if (!ansicht || ansicht.stand !== a.stand || ansicht.phase !== a.phase) { sicher = ""; meldung = ""; gewechselt = Date.now(); }
+    if (!ansicht || ansicht.stand !== a.stand || ansicht.phase !== a.phase) { sicher = ""; meldung = ""; zeigeVorab = false; gewechselt = Date.now(); }
     ansicht = a;
     zeichnen();
   });
@@ -240,6 +240,7 @@ function bereit(a) {
 }
 
 // Bild aufdecken: Es läuft von selbst, die Lehrkraft kann eingreifen.
+let aufgedecktUm = 0;
 function aufdeckknoepfe(a) {
   const f = a.frage;
   if (!f.teile) return false;
@@ -247,7 +248,11 @@ function aufdeckknoepfe(a) {
   return el("div", { class: "aufdecken" },
     el("span", { class: "leise" }, fertig ? "Das ganze Bild ist zu sehen." : f.aufgedeckt + " von " + f.teile + " Teilen sichtbar"
       + (f.takt && !f.angehalten ? ", alle " + mehrzahl(f.takt, "Sekunde", "Sekunden") + " eins mehr" : "")),
-    !fertig && el("button", { class: "klein", onclick: () => tun("aufdecken", { stand: a.stand }) }, "Nächstes Teil zeigen"),
+    !fertig && el("button", { class: "klein", onclick: () => {
+      if (Date.now() - aufgedecktUm < 500) return; // ein Doppelklick deckt nur ein Teil auf
+      aufgedecktUm = Date.now();
+      tun("aufdecken", { stand: a.stand });
+    } }, "Nächstes Teil zeigen"),
     !fertig && f.takt > 0 && el("button", { class: "klein", onclick: () => tun("aufdecken", { stand: a.stand, angehalten: !f.angehalten }) },
       f.angehalten ? "Weiter aufdecken" : "Anhalten"));
 }
@@ -276,10 +281,11 @@ function spiel(a) {
       el("section", { class: "haupt-teil steuerung" },
         f && fortschritt(f.nr, f.von),
         fehler(),
+        rueckkehrer(a),
         a.phase === "warten" && el("section", {}, el("h1", {}, "Die Klasse macht hier mit"),
-          el("p", { class: "adresse" }, a.adresse.replace(/^http:\/\//, "")),
+          a.adresse ? el("p", { class: "adresse" }, a.adresse.replace(/^http:\/\//, "")) : keinNetz(),
           el("p", {}, "Code ", el("strong", { class: "code" }, a.code)),
-          el("p", { class: "leise" }, "Auf dem Beamer steht dazu ein QR-Code zum Scannen."),
+          a.adresse && el("p", { class: "leise" }, "Auf dem Beamer steht dazu ein QR-Code zum Scannen."),
           klassenwahl(a)),
         f && el("section", {},
           el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
@@ -337,13 +343,23 @@ function klassenwahl(a) {
       : "Die gewählte Klasse kommt über die Schulapp-Zentrale ohne Code hinein. Ohne Auswahl gilt für alle der Code."));
 }
 
-// Die Lösung erscheint erst auf Knopfdruck, denn manchmal zeigt der Beamer den Bildschirm der Lehrkraft.
+// Die Lösung erscheint erst auf Knopfdruck und nur für diese Frage, denn manchmal zeigt der Beamer den Bildschirm der Lehrkraft.
 let zeigeVorab = false;
 function loesungVorab(a) {
   if (!a.vorab) return false;
   return el("div", { class: "vorab" },
     el("button", { class: "klein", "aria-pressed": String(zeigeVorab), onclick: () => { zeigeVorab = !zeigeVorab; zeichnen(); } }, zeigeVorab ? "Lösung verbergen" : "Lösung nur hier zeigen"),
     zeigeVorab && el("strong", { class: "haken" }, "✓ " + a.vorab));
+}
+
+// Name und Code kennt die ganze Klasse. Darum entscheidet die Lehrkraft, wer mit alten Punkten zurückkommt.
+function rueckkehrer(a) {
+  return (a.rueckkehr || []).map((r) => el("section", { class: "rueckkehr", role: "status" },
+    el("div", {}, el("strong", {}, r.name + " möchte wieder mitspielen"),
+      el("p", {}, r.verbunden ? "Achtung: " + r.name + " ist gerade noch auf einem anderen Gerät dabei. Es wird dann abgemeldet." : "Punkte und Antworten bleiben erhalten.")),
+    el("div", { class: "aktionen" },
+      el("button", { "aria-label": r.name + " ablehnen", onclick: () => tun("rueckkehr", { nr: r.nr, ja: false }) }, "Ablehnen"),
+      el("button", { class: "haupt", "aria-label": r.name + " hereinlassen", onclick: () => tun("rueckkehr", { nr: r.nr, ja: true }) }, "Hereinlassen"))));
 }
 
 // ---------- Rechte Spalte: Wer ist dabei, wer fehlt noch? ----------

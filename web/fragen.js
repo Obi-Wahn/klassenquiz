@@ -72,6 +72,7 @@ setInterval(async () => {
   const bekannt = new Set(karten.map((k) => k.id));
   const n = frisch.eingereicht.filter((e) => !bekannt.has(e.id)).length;
   if (n !== neue) { neue = n; hinweis(); }
+  if (stand.offen && frisch.adresse !== stand.adresse) { stand.adresse = frisch.adresse; oben.replaceChildren(...einreichen().filter(Boolean)); }
 }, 8000);
 
 function hinweis() {
@@ -104,8 +105,8 @@ function einreichen() {
   }
   return [el("h2", {}, "Einreichen ist offen" + (zuordnung(stand) ? ": " + zuordnung(stand) : "")),
     el("div", { class: "einreichcode" },
-      el("img", { class: "qr klein-qr", src: "/api/qr.svg?einreichen&code=" + stand.code, alt: "QR-Code zum Einreichen" }),
-      el("div", {}, el("p", { class: "adresse" }, stand.adresse.replace(/^http:\/\//, "")),
+      stand.adresse && el("img", { class: "qr klein-qr", src: "/api/qr.svg?einreichen&code=" + stand.code, alt: "QR-Code zum Einreichen" }),
+      el("div", {}, stand.adresse ? el("p", { class: "adresse" }, stand.adresse.replace(/^http:\/\//, "")) : keinNetz(),
         el("p", {}, "Code ", el("strong", { class: "code" }, stand.code)))),
     el("div", { class: "aktionen" },
       el("button", { type: "button", id: "schliessen", onclick: async () => {

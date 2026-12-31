@@ -102,14 +102,14 @@ function eingabe(f, feld, id, mehr) {
 
 function antwortfelder(f, id) {
   return el("fieldset", {}, el("legend", {}, "Antworten"),
-    el("p", { class: "leise" }, "Haken vor jede richtige Antwort setzen. Leere Felder fallen weg."),
+    el("p", { class: "leise" }, "Haken vor jede richtige Antwort setzen. Leere Felder fallen weg, höchstens sechs Antworten gehen."),
     f.antworten.map((text, i) => {
       const haken = el("input", { type: "checkbox", checked: f.richtig.includes(i), "aria-label": "Antwort " + buchstabe(i) + " ist richtig",
         onchange: () => { f.richtig = f.richtig.filter((x) => x !== i).concat(haken.checked ? i : []); merken(); } });
-      const feld = el("input", { type: "text", maxlength: 200, autocomplete: "off", "aria-label": "Antwort " + buchstabe(i), oninput: () => { f.antworten[i] = feld.value; merken(); } });
+      const feld = el("input", { type: "text", id: id + "antwort" + i, maxlength: 200, autocomplete: "off", "aria-label": "Antwort " + buchstabe(i), oninput: () => { f.antworten[i] = feld.value; merken(); } });
       feld.value = text;
       return el("div", { class: "antwortzeile farbe" + i }, haken, el("span", { class: "marke" }, buchstabe(i)), feld);
-    }));
+    }), mehrZeilen(f.antworten, "", id + "antwort", "＋ Antwort"));
 }
 
 function wahrFalsch(f, id) {

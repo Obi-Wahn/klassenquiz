@@ -166,7 +166,7 @@ func (s *Server) demoLive(w http.ResponseWriter, r *http.Request) {
 		s.live(w, r, func() spiel.Ansicht { return d.spiel.SchuelerAnsicht(d.ich) })
 		return
 	}
-	adresse := s.basis(r) + "/schueler"
+	adresse := s.adresse(r, "/schueler")
 	s.live(w, r, func() spiel.Ansicht {
 		a := d.spiel.BeamerAnsicht()
 		a.Adresse = adresse

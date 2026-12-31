@@ -24,6 +24,8 @@ type Server struct {
 	Geheimnis       string // von der Schulapp-Zentrale, sonst leer
 	Version         string // zeigt /api/info
 
+	netz lanSuche // siehe adresse.go
+
 	mu          sync.Mutex
 	spiel       *spiel.Spiel            // nil, solange kein Quiz läuft
 	hoerer      map[chan struct{}]bool  // offene Live-Verbindungen
@@ -83,6 +85,7 @@ func (s *Server) Routen() http.Handler {
 	mux.HandleFunc("POST /api/schueler/abmelden", s.kindAbmelden)
 	mux.HandleFunc("GET /api/schueler/live", s.schuelerLive)
 	mux.HandleFunc("POST /api/schueler/beitreten", s.beitreten)
+	mux.HandleFunc("POST /api/schueler/zurueckziehen", s.zurueckziehen)
 	mux.HandleFunc("POST /api/schueler/antwort", s.antwort)
 	mux.HandleFunc("GET /api/schueler/einreichen", s.einreichenInfo)
 	mux.HandleFunc("POST /api/schueler/einreichen", s.einreichen)
@@ -101,6 +104,7 @@ func (s *Server) Routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/effekte", s.nurLehrkraft(s.effekteSetzen))
 	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
 	mux.HandleFunc("POST /api/lehrkraft/entfernen", s.nurLehrkraft(s.entfernen))
+	mux.HandleFunc("POST /api/lehrkraft/rueckkehr", s.nurLehrkraft(s.rueckkehr))
 	mux.HandleFunc("POST /api/lehrkraft/gelten", s.nurLehrkraft(s.gelten))
 	mux.HandleFunc("POST /api/lehrkraft/demo/start", s.nurLehrkraft(s.demoStarten))
 	mux.HandleFunc("POST /api/lehrkraft/demo/zeigen", s.nurLehrkraft(s.demoZeigen))

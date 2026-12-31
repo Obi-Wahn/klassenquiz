@@ -71,6 +71,9 @@ type Spiel struct {
 	Klasse     Klasse          // kommt über die Schulapp-Zentrale ohne Code herein, sonst leer
 	Entfernt   map[string]bool // Kinder aus der Zentrale, die nur noch mit Code hereinkommen
 	Automatik  Automatik
+	// Geräte, die mit einem vergebenen Namen weiterspielen wollen, siehe rueckkehr.go
+	rueckkehrer     []rueckkehr
+	letzteRueckkehr int
 }
 
 func Neu(q *quiz.Quiz) *Spiel {
@@ -114,7 +117,7 @@ func (s *Spiel) aufnehmen(name string, hoechstens int) (*Teilnehmer, error) {
 		return nil, errors.New("Das Quiz ist voll.")
 	}
 	if s.nameVergeben(name) {
-		return nil, errors.New("Diesen Namen hat schon jemand. Nimm bitte einen anderen.")
+		return nil, ErrNameVergeben
 	}
 	s.letzteID++
 	t := &Teilnehmer{ID: s.letzteID, Name: name, Token: zufall.Text(), Getrennt: time.Now(), antworten: map[int]abgabe{}}
@@ -124,6 +127,7 @@ func (s *Spiel) aufnehmen(name string, hoechstens int) (*Teilnehmer, error) {
 
 func (s *Spiel) Entfernen(id int) {
 	s.Teilnehmer = slices.DeleteFunc(s.Teilnehmer, func(t *Teilnehmer) bool { return t.ID == id })
+	s.rueckkehrer = slices.DeleteFunc(s.rueckkehrer, func(r rueckkehr) bool { return r.teilnehmer == id })
 }
 
 // Antworten nimmt eine Antwort an. Bis zur Auflösung darf sie sich noch ändern.

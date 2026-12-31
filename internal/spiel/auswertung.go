@@ -66,6 +66,14 @@ func auswahlText(f *quiz.Frage, wahl []int) string {
 	return strings.Join(texte, " + ")
 }
 
+// fehlende sind die nicht gewählten richtigen Antworten, wenn sonst alles stimmt. Leer: Es ist etwas Falsches dabei.
+func fehlende(f *quiz.Frage, wahl []int) string {
+	if f.Typ != quiz.TypAuswahl || len(wahl) == 0 || slices.ContainsFunc(wahl, func(w int) bool { return !slices.Contains(f.Richtig, w) }) {
+		return ""
+	}
+	return auswahlText(f, slices.DeleteFunc(slices.Clone(f.Richtig), func(r int) bool { return slices.Contains(wahl, r) }))
+}
+
 // Auswertung fasst alle schon aufgelösten Fragen in der Reihenfolge des Quiz zusammen.
 func (s *Spiel) Auswertung() []frageAuswertung {
 	liste := make([]frageAuswertung, 0, s.gewertet())
@@ -96,6 +104,8 @@ func (s *Spiel) Auswertung() []frageAuswertung {
 			text := antwortText(f, a)
 			if f.ZumOrdnen() {
 				text = s.ordnungText(nr, &a)
+			} else if fehlt := fehlende(f, a.wahl); fehlt != "" {
+				text = "unvollständig, nur " + text + " (" + fehlt + " fehlt)"
 			}
 			schluessel := text
 			if f.Typ == quiz.TypText {

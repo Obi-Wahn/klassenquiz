@@ -223,6 +223,12 @@ func (s *Server) ohneCode(k *kindSitzung) bool {
 // nimmt sie gleich auf, wenn ihre Klasse spielt: Dafür muss ihre Seite offen sein.
 func (s *Server) vorDemBeitritt(token string) (spiel.Ansicht, *spiel.Teilnehmer) {
 	a := spiel.Ansicht{Phase: "beitreten", Einreichen: s.einreichung.Offen}
+	if s.spiel != nil {
+		if name := s.spiel.RueckkehrName(token); name != "" {
+			a.Weg, a.Name = "rueckkehr", name
+			return a, nil
+		}
+	}
 	k := s.kindVon(token)
 	if k == nil {
 		return a, nil

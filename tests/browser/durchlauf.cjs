@@ -177,6 +177,64 @@ async function schritt(name, tun) {
       await zweites.getByText("Richtig!").waitFor();
       await zweites.getByText("Erklärung:").waitFor();
     });
+
+    await schritt("Sechs Antworten im Editor", async () => {
+      await lehrer.goto(basis + "/lehrkraft/editor");
+      await lehrer.fill("#titel", "Sechs");
+      await lehrer.click("#dazu"); await lehrer.click("#art-auswahl");
+      await lehrer.getByLabel("Frage", { exact: true }).fill("Welche Zahlen sind Primzahlen?");
+      await knopf(lehrer, "＋ Antwort").click(); await knopf(lehrer, "＋ Antwort").click();
+      assert.equal(await knopf(lehrer, "＋ Antwort").count(), 0);
+      for (const [i, z] of ["2", "4", "9", "11", "15", "21"].entries()) await lehrer.getByLabel("Antwort " + "ABCDEF"[i], { exact: true }).fill(z);
+      for (const b of "AD") await lehrer.getByLabel("Antwort " + b + " ist richtig").check();
+      await speichern();
+      const text = quizDatei("quiz-sechs.txt");
+      assert.match(text, /\+ 2\n- 4\n- 9\n\+ 11\n- 15\n- 21/);
+      fs.writeFileSync(path.join(daten, "quizze", "quiz-sechs.txt"), text + "\nFrage: Was ist zu sehen?\nBild: probe.png\nAufdecken: von Hand\nLösung: Demo\n");
+      fs.copyFileSync(path.join(wurzel, "docs", "bilder", "demo.png"), path.join(daten, "quizze", "bilder", "probe.png"));
+    });
+
+    await schritt("Unvollständige Auswahl, Lösung nur für eine Frage, wieder hereinkommen", async () => {
+      await lehrer.goto(basis + "/lehrkraft");
+      await knopf(lehrer, "Fertig, Ergebnisse löschen").click();
+      await knopf(lehrer, "Wirklich beenden, obwohl noch geübt wird?").click();
+      await knopf(lehrer, "Sechs starten").click();
+      const code = await lehrer.locator(".code").textContent();
+      const beitreten = async (s) => { await s.fill("#code", code); await s.fill("#name", "Mia"); await knopf(s, "Mitmachen").click(); };
+      await beitreten(kind);
+      await kind.getByText("Du bist dabei!").waitFor();
+      await weiter("Erste Frage zeigen");
+      await kind.locator(".antwort", { hasText: "11" }).click();
+      await knopf(kind, "Antwort abschicken").click();
+      await kind.getByText("Antwort ist angekommen").waitFor();
+
+      // Anderer Browser: Der Name ist vergeben, die Lehrkraft lässt Mia mit ihrer Antwort herein
+      const neues = await seite("/schueler", { viewport: { width: 390, height: 760 } });
+      await beitreten(neues);
+      await knopf(neues, "Das bin ich, ich war schon dabei").click();
+      await neues.getByText("Sag deiner Lehrkraft Bescheid").waitFor();
+      await knopf(lehrer, "Mia ablehnen").click();
+      await neues.getByText("Als Mia geht es gerade nicht").waitFor();
+      await beitreten(neues);
+      await knopf(neues, "Das bin ich, ich war schon dabei").click();
+      await lehrer.getByText("gerade noch auf einem anderen Gerät").waitFor();
+      await knopf(lehrer, "Mia hereinlassen").click();
+      await neues.getByText("Antwort ist angekommen").waitFor();
+      await kind.getByText("Mitmachen beim Quiz").waitFor();
+
+      await knopf(lehrer, "Lösung nur hier zeigen").click();
+      await lehrer.locator(".vorab").getByText("✓ A 2, D 11").waitFor();
+      await weiter("Auflösen");
+      await neues.getByText("Noch nicht vollständig: 1 von 2 gefunden").waitFor();
+      await neues.getByText("fehlt bei dir").waitFor();
+      await weiter("Zwischenstand zeigen"); await weiter("Nächste Frage");
+      await knopf(lehrer, "Lösung nur hier zeigen").waitFor();
+      await lehrer.getByText("1 von 16 Teilen sichtbar").waitFor();
+      await knopf(lehrer, "Nächstes Teil zeigen").dblclick();
+      await lehrer.getByText("2 von 16 Teilen sichtbar").waitFor();
+      await lehrer.waitForTimeout(300);
+      assert.equal(await lehrer.getByText("2 von 16 Teilen sichtbar").count(), 1);
+    });
     assert.deepEqual(schief, []);
   } finally {
     await browser.close();
