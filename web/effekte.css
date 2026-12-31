@@ -1,0 +1,58 @@
+/* Bewegung zu effekte.js. Alles läuft über transform und opacity, das schafft auch ein Raspi.
+   --seit: So lange läuft die Szene schon, siehe szeneWeiter(). --i: der wievielte in der Reihe. */
+@keyframes herein { from { opacity: 0; transform: translateY(1.2em); } }
+@keyframes wachsen { from { transform: scaleX(0); } }
+@keyframes ploppen { 0% { opacity: 0; transform: scale(.5); } 60% { opacity: 1; transform: scale(1.12); } }
+@keyframes urteil { 0% { opacity: 0; transform: scale(.8); } 60% { opacity: 1; transform: scale(1.02); } }
+@keyframes aufleuchten { 0% { transform: scale(1); box-shadow: 0 0 0 0 var(--gut); } 35% { transform: scale(1.035); } 100% { transform: scale(1); box-shadow: 0 0 0 1em transparent; } }
+@keyframes verblassen { from { opacity: 1; } }
+@keyframes lauflicht { 0%, 45%, 100% { opacity: .5; transform: scale(1); } 20% { opacity: 1; transform: scale(1.025); } }
+@keyframes pulsieren { 50% { transform: scale(1.03); filter: brightness(1.1); } }
+@keyframes fallen { 0% { opacity: 0; transform: translateY(-2.5em) scale(1.5); } 55% { opacity: 1; transform: translateY(0) scale(.94); } 75% { transform: scale(1.05); } }
+@keyframes stauchen { 0% { transform: scaleY(1); } 30% { transform: scaleY(.9); } 60% { transform: scaleY(1.04); } }
+
+/* Was beim Hüpfen kurz übersteht, soll keine Rollbalken auslösen */
+.beamer main, .schueler main { overflow: clip; }
+
+/* ---------- Beamer: neue Frage ---------- */
+.einblendung { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; background: var(--leiste); color: var(--leiste-text); animation: vorhang 1.35s cubic-bezier(.7, 0, .3, 1) both; }
+.einblendung > div { text-align: center; font-size: 6vw; font-weight: 600; line-height: 1.1; animation: ploppen .45s ease-out both; }
+.einblendung strong { display: block; font-size: 17vw; line-height: 1; font-weight: 800; color: var(--gold); }
+@keyframes vorhang { 0%, 68% { transform: none; } 100% { transform: translateY(-101%); } }
+.szene-frage .mit-uhr h1, .szene-frage .buehne > * { animation: herein .5s ease-out calc(1.05s + var(--seit, 0ms)) both; }
+.szene-frage .buehne .antworten > li { animation: herein .45s ease-out calc(1.2s + var(--i, 0) * .1s + var(--seit, 0ms)) both; }
+
+/* ---------- Beamer: Spannung und Auflösung ---------- */
+.spannung .antworten > .antwort { animation: lauflicht 1s linear calc(var(--i, 0) * .22s) infinite both; }
+.spannung .aufgabe, .spannung .bild { animation: pulsieren .9s ease-in-out infinite; }
+.szene-loesung .balken { transform-origin: left; animation: wachsen .7s ease-out var(--seit, 0ms) both; }
+.szene-loesung li.richtig { z-index: 1; animation: aufleuchten 1s ease-out var(--seit, 0ms) both; }
+.szene-loesung li.falsch { animation: verblassen .5s ease-out var(--seit, 0ms) both; }
+.beamer li.falsch { opacity: .72; }
+.szene-loesung .haken, .szene-loesung .loesung { animation: ploppen .5s ease-out var(--seit, 0ms) both; }
+.szene-loesung .urteil { animation: urteil .5s ease-out var(--seit, 0ms) both; }
+.beamer .haken { display: inline-block; }
+
+/* ---------- Beamer: Zwischenstand, der letzte Platz zuerst ---------- */
+.szene-stand .staende li { animation: herein .4s ease-out calc(var(--i, 0) * .16s + var(--seit, 0ms)) both; }
+.szene-stand .staende .spur span { transform-origin: left; animation: wachsen .8s cubic-bezier(.2, .8, .3, 1) calc(var(--i, 0) * .16s + .1s + var(--seit, 0ms)) both; }
+
+/* ---------- Beamer: Siegerehrung ---------- */
+.fragezeichen { font-size: 2.2em; font-weight: 800; line-height: 1.1; color: var(--leise); }
+.spannung .gesucht > * { transform-origin: bottom; animation: pulsieren .5s ease-in-out infinite; }
+.szene-platz1 .stufe.platz1 .geehrte > *, .szene-platz2 .stufe.platz2 .geehrte > *, .szene-platz3 .stufe.platz3 .geehrte > * { animation: fallen .7s ease-out var(--seit, 0ms) both; }
+.szene-platz1 .stufe.platz1 .sockel, .szene-platz2 .stufe.platz2 .sockel, .szene-platz3 .stufe.platz3 .sockel { transform-origin: bottom; animation: stauchen .5s ease-out calc(.3s + var(--seit, 0ms)) both; }
+.szene-tabelle .rangliste li { animation: herein .4s ease-out calc(min(var(--i, 0), 20) * .06s + var(--seit, 0ms)) both; }
+.konfetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 7; pointer-events: none; }
+
+/* Erscheint nur, solange der Browser Töne sperrt */
+.tonfreigabe { font-size: .8em; background: var(--gold); border-color: var(--gold); color: #1b2736; }
+.dabei .tonfreigabe { align-self: flex-end; margin-top: auto; }
+.dabei .tonfreigabe:not([hidden]) + .leistenknopf { margin-top: .5rem; }
+
+/* Schalter bei der Lehrkraft */
+.effektschalter button[aria-pressed=true] { background: var(--auswahl); border-color: var(--auswahl); }
+
+@media (prefers-reduced-motion: reduce) {
+  .spannung *, .spannung .antworten > .antwort { animation: none !important; }
+}

@@ -16,7 +16,14 @@ function el(art, eigenschaften, ...kinder) {
 }
 
 function zeigen(...kinder) {
+  if (typeof szeneWeiter === "function") szeneWeiter(); // laufende Animation nicht von vorn beginnen
   document.getElementById("seite").replaceChildren(...kinder.flat().filter(Boolean));
+}
+
+// Setzt --i auf 0, 1, 2 …, damit Animationen nacheinander starten (effekte.css)
+function nacheinander(elemente) {
+  elemente.forEach((e, i) => e.style.setProperty("--i", i));
+  return elemente;
 }
 
 const buchstabe = (i) => "ABCDEF"[i];
@@ -148,7 +155,7 @@ function ergebnissatz(f, geantwortet, anzahl) {
 // Antworten als Balken mit Lösung (Beamer und Lehrkraft)
 function verteilung(frage, anzahl) {
   const laengste = frage.antworten.reduce((a, b) => (a.length > b.length ? a : b), "");
-  return el("ol", { class: "antworten n" + frage.antworten.length + lang(laengste, 45) }, frage.antworten.map((text, i) => {
+  return el("ol", { class: "antworten n" + frage.antworten.length + lang(laengste, 45) }, nacheinander(frage.antworten.map((text, i) => {
     const offen = !frage.richtig;
     const richtig = !offen && frage.richtig.includes(i);
     const n = frage.verteilung ? frage.verteilung[i] : 0;
@@ -159,5 +166,5 @@ function verteilung(frage, anzahl) {
       el("span", { class: "marke" }, buchstabe(i)),
       el("span", { class: "text" }, text),
       !offen && el("span", { class: "ergebnis" }, richtig && el("span", { class: "haken" }, "✓ richtig"), " " + n));
-  }));
+  })));
 }

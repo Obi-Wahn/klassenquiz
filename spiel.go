@@ -318,6 +318,8 @@ type ansicht struct {
 	Rangliste   []rang              `json:"rangliste,omitempty"`
 	TempoMax    int                 `json:"tempoMax,omitempty"` // höchster Tempo-Bonus, 0 = Tempo zählt nicht
 	Podest      []rang              `json:"podest,omitempty"`
+	Toene       bool                `json:"toene,omitempty"`   // Beamer und Lehrkraft
+	Effekte     bool                `json:"effekte,omitempty"` // Bewegung und Pause vor der Lösung
 	// nur Lehrkraft
 	NaechsterPlatz int               `json:"naechsterPlatz,omitempty"`
 	Stand          string            `json:"stand,omitempty"`
