@@ -62,10 +62,8 @@ func (s *Server) tonSenden(w http.ResponseWriter, r *http.Request, name string) 
 func (s *Server) tonDerFrage(w http.ResponseWriter, r *http.Request) {
 	name := ""
 	s.mu.Lock()
-	if s.spiel != nil {
-		if spiel := s.spiel.zuMarke(r.PathValue("name")); spiel != nil {
-			name = spiel.frage().Ton
-		}
+	if spiel := s.spielZuMarke(r.PathValue("name")); spiel != nil {
+		name = spiel.frage().Ton
 	}
 	s.mu.Unlock()
 	s.tonSenden(w, r, name)

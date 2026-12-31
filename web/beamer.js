@@ -1,5 +1,5 @@
 "use strict";
-verbinden("/api/beamer/live", (a) => regie(a, zeichnen));
+verbinden(demo ? demoLive("beamer") : "/api/beamer/live", (a) => regie(a, zeichnen));
 
 function zeichnen(a) {
   if (a.phase === "bereit") {

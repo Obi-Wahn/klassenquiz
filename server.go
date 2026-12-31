@@ -54,6 +54,7 @@ type Server struct {
 	verdeckteBilder verdeckteBilder
 	einreichung     einreichung // eingereichte Fragen der Klasse, siehe pool.go
 	einreichFehler  error
+	demos           []*demo // offene Demos der Lehrkraft, siehe demo.go
 	effekte         effekte // Schalter der Lehrkraft, siehe effekte.go
 }
 
@@ -75,7 +76,7 @@ func (s *Server) routen() http.Handler {
 		http.Redirect(w, r, "/schueler", http.StatusFound)
 	})
 	for pfad, datei := range map[string]string{
-		"/schueler": "schueler.html", "/lehrkraft": "lehrkraft.html", "/lehrkraft/editor": "editor.html", "/beamer": "beamer.html",
+		"/schueler": "schueler.html", "/lehrkraft": "lehrkraft.html", "/lehrkraft/editor": "editor.html", "/lehrkraft/demo": "demo.html", "/web/demo.js": "demo.js", "/beamer": "beamer.html",
 		einreichSeite: "einreichen.html", "/lehrkraft/fragen": "fragen.html", "/web/einreichen.js": "einreichen.js",
 		"/web/fragen.js": "fragen.js", "/web/fragenfelder.js": "fragenfelder.js",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
@@ -118,6 +119,10 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
 	mux.HandleFunc("POST /api/lehrkraft/entfernen", s.nurLehrkraft(s.entfernen))
 	mux.HandleFunc("POST /api/lehrkraft/gelten", s.nurLehrkraft(s.gelten))
+	mux.HandleFunc("POST /api/lehrkraft/demo/start", s.nurLehrkraft(s.demoStarten))
+	mux.HandleFunc("POST /api/lehrkraft/demo/zeigen", s.nurLehrkraft(s.demoZeigen))
+	mux.HandleFunc("POST /api/lehrkraft/demo/antwort", s.nurLehrkraft(s.demoAntwort))
+	mux.HandleFunc("GET /api/lehrkraft/demo/live/{seite}", s.demoLive)
 	mux.HandleFunc("GET /api/lehrkraft/auswertung.csv", s.nurLehrkraft(s.auswertungLaden))
 	mux.HandleFunc("GET /api/lehrkraft/quiz", s.nurLehrkraft(s.quizLaden))
 	mux.HandleFunc("POST /api/lehrkraft/speichern", s.nurLehrkraft(s.quizSpeichern))
@@ -144,7 +149,11 @@ func (s *Server) routen() http.Handler {
 	geschuetzt := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		rahmen := "'none'"
+		if einbettbar(r) {
+			rahmen = "'self'"
+		}
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors "+rahmen+"; base-uri 'none'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		grenze := int64(4096)
@@ -277,6 +286,11 @@ func (s *Server) qrCode(w http.ResponseWriter, r *http.Request) {
 // melden weckt alle Live-Verbindungen. Nur mit gehaltener Sperre aufrufen.
 func (s *Server) melden() {
 	s.automatikPlanen()
+	s.wecken()
+}
+
+// wecken schickt allen die neue Ansicht, ohne die Wartezeiten des laufenden Quiz anzufassen.
+func (s *Server) wecken() {
 	for h := range s.hoerer {
 		select {
 		case h <- struct{}{}:

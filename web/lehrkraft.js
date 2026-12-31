@@ -166,6 +166,7 @@ function quizzeile(q) {
     el("div", { class: "rechts" },
       el("details", { class: "mehr", ontoggle: (e) => e.target.open || loeschen.zurueck() }, el("summary", { "aria-label": "Mehr zu " + q.titel }, "Mehr …"), el("div", {}, mehr)),
       q.lesbar && el("a", { class: "knopf", href: "/lehrkraft/editor?" + adresse, "aria-label": q.titel + " bearbeiten" }, "Bearbeiten"),
+      !q.fehler && el("a", { class: "knopf", href: "/lehrkraft/demo?" + adresse, "aria-label": "Demo von " + q.titel }, "Demo"),
       !q.fehler && el("button", { class: "haupt", "aria-label": q.titel + " starten", onclick: () => tun("start", { datei: q.datei }) }, "Starten")));
 }
 
