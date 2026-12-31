@@ -38,11 +38,17 @@ function fortschritt(nr, von) {
 
 const lang = (text, ab) => (text.length > ab ? " lang" : "");
 
-// Wer aus der Schulapp-Zentrale angemeldet ist, steht in allen Apps gleich da: 👤 Name · Lehrkraft oder nur 👤 Admin
+// Wer aus der Schulapp-Zentrale angemeldet ist, steht in allen Apps gleich da: 👤 Name · Lehrkraft oder nur 👤 Admin.
+// Das Zeichen ist je App eigen: hier eine Sprechblase in Gold, wie das Fragezeichen im Symbol.
+function kontoSymbol() {
+  const vorlage = document.createElement("template");
+  vorlage.innerHTML = '<svg class="konto-symbol" viewBox="0 0 24 24" aria-hidden="true"><path class="blase" d="M5.5 1.5h13A4.5 4.5 0 0 1 23 6v8.5a4.5 4.5 0 0 1-4.5 4.5H12l-5 4v-4H5.5A4.5 4.5 0 0 1 1 14.5V6a4.5 4.5 0 0 1 4.5-4.5z"/><path class="figur" d="M12 4a3.1 3.1 0 1 1 0 6.2A3.1 3.1 0 0 1 12 4zM6.3 16.5a5.8 5.8 0 0 1 11.4 0z"/></svg>';
+  return vorlage.content.firstChild;
+}
 function kontoAnzeige(konto) {
-  if (konto && konto.admin) return el("span", { class: "konto-wer", title: "Angemeldet als Admin" }, "👤 Admin");
+  if (konto && konto.admin) return el("span", { class: "konto-wer", title: "Angemeldet als Admin" }, kontoSymbol(), "Admin");
   if (!konto || !konto.name) return false;
-  return el("span", { class: "konto-wer", title: "Angemeldet als " + konto.name + ", Lehrkraft" }, "👤 ", el("span", { class: "konto-name" }, konto.name), " · Lehrkraft");
+  return el("span", { class: "konto-wer", title: "Angemeldet als " + konto.name + ", Lehrkraft" }, kontoSymbol(), el("span", { class: "konto-name" }, konto.name), " · Lehrkraft");
 }
 
 // Leiste der Lehrkraft. offene: so viele Fragen der Klasse sind zu prüfen
