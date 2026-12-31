@@ -72,23 +72,24 @@ type Ansicht struct {
 	WeiterUm int64 `json:"weiterUm,omitempty"`
 	// nur Lehrkraft
 	// Wartezeiten in Sekunden, 0: nur von Hand
-	AutoAufloesen  int               `json:"autoAufloesen,omitempty"`
-	AutoWeiter     int               `json:"autoWeiter,omitempty"`
-	Pausiert       bool              `json:"pausiert,omitempty"`
-	NaechsterPlatz int               `json:"naechsterPlatz,omitempty"`
-	Stand          string            `json:"stand,omitempty"`
-	Quizze         []quiz.Eintrag    `json:"quizze,omitempty"`
-	Ordner         string            `json:"ordner,omitempty"`
-	Fehler         string            `json:"fehler,omitempty"`
-	Eingereicht    int               `json:"eingereicht,omitempty"` // ungeprüfte Fragen der Klasse
-	Einreichen     bool              `json:"einreichen,omitempty"`  // Einreichen ist offen (auch Schüler)
-	Auswertung     []frageAuswertung `json:"auswertung,omitempty"`  // schwerste Frage zuerst
-	Uebende        int               `json:"uebende,omitempty"`     // so viele üben gerade
-	Vorab          string            `json:"vorab,omitempty"`       // Lösung schon während der Frage
-	Klassen        []Klasse          `json:"klassen,omitempty"`     // des Kontos in der Zentrale
-	KlasseID       string            `json:"klasseID,omitempty"`    // davon gewählt
+	AutoAufloesen  int                `json:"autoAufloesen,omitempty"`
+	AutoWeiter     int                `json:"autoWeiter,omitempty"`
+	Pausiert       bool               `json:"pausiert,omitempty"`
+	NaechsterPlatz int                `json:"naechsterPlatz,omitempty"`
+	Stand          string             `json:"stand,omitempty"`
+	Quizze         []quiz.Eintrag     `json:"quizze,omitempty"`
+	Ordner         string             `json:"ordner,omitempty"`
+	Fehler         string             `json:"fehler,omitempty"`
+	Eingereicht    int                `json:"eingereicht,omitempty"` // ungeprüfte Fragen der Klasse
+	Einreichen     bool               `json:"einreichen,omitempty"`  // Einreichen ist offen (auch Schüler)
+	Auswertung     []frageAuswertung  `json:"auswertung,omitempty"`  // schwerste Frage zuerst
+	Uebende        int                `json:"uebende,omitempty"`     // so viele üben gerade
+	Vorab          string             `json:"vorab,omitempty"`       // Lösung schon während der Frage
+	Klassen        []Klasse           `json:"klassen,omitempty"`     // des Kontos in der Zentrale
+	KlasseID       string             `json:"klasseID,omitempty"`    // davon gewählt
+	Rueckkehr      []ansichtRueckkehr `json:"rueckkehr,omitempty"`   // möchten wieder herein
 	// nur Schüler
-	Weg        string        `json:"weg,omitempty"`      // aus der Zentrale, noch nicht dabei: warten, name oder code
+	Weg        string        `json:"weg,omitempty"`      // noch nicht dabei: rueckkehr, aus der Zentrale auch warten, name oder code
 	Zentrale   bool          `json:"zentrale,omitempty"` // spielt mit dem Namen aus der Zentrale
 	Name       string        `json:"name,omitempty"`
 	Wahl       []int         `json:"wahl,omitempty"`
@@ -253,6 +254,7 @@ func (s *Spiel) LehrkraftAnsicht() Ansicht {
 	a := s.gemeinsam()
 	a.Stand = s.Stand()
 	a.Uebende = s.uebende()
+	a.Rueckkehr = s.rueckkehrAnsicht()
 	if s.Phase == PhaseAufloesung && s.Nr+1 == len(s.Quiz.Fragen) || s.Phase == PhaseSiegerehrung {
 		a.NaechsterPlatz = s.naechsterPlatz()
 	}

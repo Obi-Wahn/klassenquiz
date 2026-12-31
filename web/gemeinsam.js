@@ -47,6 +47,10 @@ function leiste(hier, offene, ...rechts) {
     el("span", { class: "schub" }), modusKnopf(), rechts);
 }
 
+// Statt Adresse und QR-Code, wenn der Rechner in keinem Netz ist. Beides kommt danach von selbst.
+const keinNetz = () => el("div", { class: "keinnetz", role: "alert" }, el("strong", {}, "Kein Netz gefunden"),
+  el("p", {}, "Andere Geräte erreichen das Quiz so nicht. Verbinde den Rechner, auf dem das Quiz läuft, mit dem WLAN. Dann erscheint hier nach ein paar Sekunden die Adresse."));
+
 const mehrzahl = (n, eins, viele) => n + " " + (n === 1 ? eins : viele);
 
 async function senden(pfad, daten) {
@@ -61,7 +65,7 @@ async function senden(pfad, daten) {
     throw new Error("Keine Verbindung zum Quiz. Bist du noch im richtigen WLAN?");
   }
   const inhalt = await antwort.json().catch(() => ({}));
-  if (!antwort.ok) throw new Error(inhalt.fehler || "Das hat nicht geklappt.");
+  if (!antwort.ok) throw Object.assign(new Error(inhalt.fehler || "Das hat nicht geklappt."), { vergeben: inhalt.vergeben });
   return inhalt;
 }
 

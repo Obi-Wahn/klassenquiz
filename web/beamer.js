@@ -42,17 +42,17 @@ const ohneHttp = (adresse) => adresse.replace(/^http:\/\//, "");
 
 function kopf(a, links, mitmachen) {
   return el("header", { class: "kopf" }, el("strong", {}, links), el("span", { class: "schub" }),
-    mitmachen && el("span", {}, "Mitmachen: ", el("strong", {}, ohneHttp(a.adresse)), " · Code ", el("strong", {}, a.code)),
+    mitmachen && a.adresse && el("span", {}, "Mitmachen: ", el("strong", {}, ohneHttp(a.adresse)), " · Code ", el("strong", {}, a.code)),
     toene.freigabe(), modusKnopf());
 }
 
 function einladung(a, qr, ...rechts) {
   return el("div", { class: "geteilt" },
     el("section", { class: "einladung" },
-      el("img", { class: "qr", src: qr + a.code, alt: "QR-Code zum Mitmachen" }),
-      el("p", {}, "Scannen oder im Browser öffnen:"),
-      // Eine lange Adresse bricht nur nach einem Schrägstrich um
-      el("p", { class: "adresse" }, ohneHttp(a.adresse).split(/(?<=\/)/).flatMap((teil) => [teil, el("wbr")])),
+      a.adresse ? [el("img", { class: "qr", src: qr + a.code, alt: "QR-Code zum Mitmachen" }),
+        el("p", {}, "Scannen oder im Browser öffnen:"),
+        // Eine lange Adresse bricht nur nach einem Schrägstrich um
+        el("p", { class: "adresse" }, ohneHttp(a.adresse).split(/(?<=\/)/).flatMap((teil) => [teil, el("wbr")]))] : keinNetz(),
       el("p", {}, "Code ", el("strong", { class: "code" }, a.code))),
     el("section", { class: "dabei" }, rechts, toene.freigabe(), modusKnopf()));
 }

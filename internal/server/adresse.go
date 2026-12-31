@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"klassenquiz/internal/netz"
 	"rsc.io/qr"
@@ -18,11 +20,32 @@ func (s *Server) NetzAdresse() string {
 	if s.festeAdresse != "" {
 		return s.festeAdresse
 	}
-	return netz.LanAdresse()
+	return s.netz.adresse()
 }
 
+// lanSuche merkt sich die Adresse kurz, denn jede neue Ansicht fragt danach.
+// Kommt der Rechner erst später ins Netz, erscheint sie dadurch von selbst.
+type lanSuche struct {
+	mu  sync.Mutex
+	ip  string
+	bis time.Time
+}
+
+func (l *lanSuche) adresse() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if jetzt := time.Now(); jetzt.After(l.bis) {
+		l.ip, l.bis = lanAdresse(), jetzt.Add(3*time.Second)
+	}
+	return l.ip
+}
+
+// Variable für die Tests
+var lanAdresse = netz.LanAdresse
+
 // basis ist die Adresse, unter der die Klasse das Quiz erreicht. Hat die Lehrkraft die Seite selbst
-// über das Netz geöffnet, gilt deren Adresse. Mit „localhost“ könnten andere Geräte nichts anfangen.
+// über das Netz geöffnet, gilt deren Adresse. Mit „localhost“ könnten andere Geräte nichts anfangen:
+// Ohne Netz ist die Adresse leer.
 func (s *Server) basis(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.Host)
 	if err != nil {
@@ -34,14 +57,27 @@ func (s *Server) basis(r *http.Request) string {
 		if netz := s.NetzAdresse(); netz != "" {
 			return "http://" + net.JoinHostPort(netz, strconv.Itoa(s.port))
 		}
+		return ""
 	}
 	return "http://" + r.Host
 }
 
+// adresse ist die ganze Adresse einer Seite für die Klasse oder leer.
+func (s *Server) adresse(r *http.Request, seite string) string {
+	if basis := s.basis(r); basis != "" {
+		return basis + seite
+	}
+	return ""
+}
+
 func (s *Server) qrCode(w http.ResponseWriter, r *http.Request) {
-	ziel := s.basis(r) + "/schueler"
+	ziel := s.adresse(r, "/schueler")
 	if r.URL.Query().Has("einreichen") {
-		ziel = s.basis(r) + einreichSeite
+		ziel = s.adresse(r, einreichSeite)
+	}
+	if ziel == "" {
+		ablehnen(w, http.StatusConflict, "Kein Netz gefunden.")
+		return
 	}
 	if code := r.URL.Query().Get("code"); code != "" {
 		ziel += "?code=" + url.QueryEscape(code)

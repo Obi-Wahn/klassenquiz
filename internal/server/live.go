@@ -121,23 +121,21 @@ func (s *Server) schuelerLive(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) beamerLive(w http.ResponseWriter, r *http.Request) {
-	basis := s.basis(r)
 	s.live(w, r, func() spiel.Ansicht {
 		if s.spiel == nil {
 			if e := s.einreichung; e.Offen {
-				return spiel.Ansicht{Phase: "einreichen", Titel: e.Zuordnung.String(), Code: e.Code, Anzahl: len(e.Fragen), Adresse: basis + einreichSeite, Toene: s.effekte.Toene}
+				return spiel.Ansicht{Phase: "einreichen", Titel: e.Zuordnung.String(), Code: e.Code, Anzahl: len(e.Fragen), Adresse: s.adresse(r, einreichSeite), Toene: s.effekte.Toene}
 			}
 			return spiel.Ansicht{Phase: "bereit", Toene: s.effekte.Toene, Effekte: s.effekte.Bilder}
 		}
 		a := s.spiel.BeamerAnsicht()
 		a.Toene, a.Effekte = s.effekte.Toene, s.effekte.Bilder
-		a.Adresse = basis + "/schueler"
+		a.Adresse = s.adresse(r, "/schueler")
 		return a
 	})
 }
 
 func (s *Server) lehrkraftLive(w http.ResponseWriter, r *http.Request) {
-	basis := s.basis(r)
 	s.live(w, r, func() spiel.Ansicht {
 		if !s.angemeldet(r) {
 			return spiel.Ansicht{Phase: "anmelden"}
@@ -154,7 +152,7 @@ func (s *Server) lehrkraftLive(w http.ResponseWriter, r *http.Request) {
 		}
 		a := s.spiel.LehrkraftAnsicht()
 		a.Toene, a.Effekte = s.effekte.Toene, s.effekte.Bilder
-		a.Adresse = basis + "/schueler"
+		a.Adresse = s.adresse(r, "/schueler")
 		a.Pausiert = s.spiel.Automatik.Pausiert
 		a.AutoAufloesen, a.AutoWeiter = s.effekte.Aufloesen, s.effekte.Weiter
 		a.Klassen, a.KlasseID = s.sitzungen[keks(r, keksLehrkraft)].klassen, s.spiel.Klasse.ID

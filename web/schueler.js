@@ -6,6 +6,7 @@ let ohneBild = "";     // letzte Ansicht ohne den Stand beim Aufdecken
 let entwurf = "";      // getippte, noch nicht abgeschickte Antwort
 
 let live, anmeldefehler = "";
+let gewartet = ""; // Name, mit dem dieses Gerät zurück ins Quiz möchte
 if (demo) live = verbinden(demoLive("schueler"), empfangen);
 else ausDerZentrale().then((f) => { anmeldefehler = f; live = verbinden("/api/schueler/live", empfangen); });
 
@@ -93,6 +94,16 @@ function beitreten() {
   const einreichlink = el("p", { id: "einreichen", "data-stand": stand, class: "zentriert", hidden: !a.einreichen },
     el("a", { class: "knopf", href: "/schueler/frage" }, "Eigene Frage einreichen"));
   const leiste = el("header", { class: "kopf" }, el("span", { class: "name" }, "Klassenquiz"), el("span", { class: "schub" }), modusKnopf());
+  if (a.weg === "rueckkehr") {
+    gewartet = a.name;
+    return zeigen(leiste, el("section", { class: "mitte" },
+      el("h1", {}, "Hallo " + a.name + "!"),
+      el("p", {}, "Sag deiner Lehrkraft Bescheid. Sie lässt dich mit deinen Punkten wieder herein."),
+      el("p", {}, el("button", { type: "button", class: "klein", onclick: async () => {
+        gewartet = "";
+        try { await senden("/api/schueler/zurueckziehen"); } catch (f) { zeichnen(); }
+      } }, "Doch einen anderen Namen nehmen"))), einreichlink);
+  }
   if (a.weg === "warten") {
     return zeigen(leiste, el("section", { class: "mitte" },
       el("h1", {}, a.name ? "Hallo " + a.name + "!" : "Hallo Klasse " + a.klasse + "!"),
@@ -102,28 +113,31 @@ function beitreten() {
   }
   const mitCode = a.weg !== "name", mitName = a.weg !== "code";
   const code = new URLSearchParams(location.search).get("code") || "";
-  const meldung = el("p", { class: "fehler", role: "alert" }, anmeldefehler);
+  const meldung = el("p", { class: "fehler", role: "alert" }, gewartet ? "Als " + gewartet + " geht es gerade nicht. Frag deine Lehrkraft oder nimm einen anderen Namen." : anmeldefehler);
+  gewartet = "";
+  const beitritt = async (zurueck) => {
+    knopf.disabled = warSchonDa.disabled = true;
+    meldung.textContent = "";
+    try {
+      await senden("/api/schueler/beitreten", { code: feldCode.value, name: feldName.value, zurueck });
+      live.neu(); // jetzt mit der Kennung aus dem Keks
+    } catch (f) {
+      meldung.textContent = f.message;
+      warSchonDa.hidden = !f.vergeben;
+      knopf.disabled = warSchonDa.disabled = false;
+    }
+  };
+  const warSchonDa = el("button", { type: "button", hidden: true, onclick: () => beitritt(true) }, "Das bin ich, ich war schon dabei");
   const feldCode = el("input", { id: "code", inputmode: "numeric", autocomplete: "off", maxlength: 6, required: mitCode, value: code });
   const feldName = el("input", { id: "name", autocomplete: "off", autocapitalize: "words", spellcheck: "false", maxlength: 20, required: mitName });
   const knopf = el("button", { class: "haupt" }, "Mitmachen");
   zeigen(leiste, el("form", {
-    class: "karte", onsubmit: async (e) => {
-      e.preventDefault();
-      knopf.disabled = true;
-      meldung.textContent = "";
-      try {
-        await senden("/api/schueler/beitreten", { code: feldCode.value, name: feldName.value });
-        live.neu(); // jetzt mit der Kennung aus dem Keks
-      } catch (f) {
-        meldung.textContent = f.message;
-        knopf.disabled = false;
-      }
-    },
+    class: "karte", onsubmit: (e) => { e.preventDefault(); beitritt(false); },
   },
     el("h1", {}, mitName ? "Mitmachen beim Quiz" : "Hallo " + a.name + "!"),
     mitCode && [el("label", { for: "code" }, "Code vom Beamer"), feldCode],
     mitName && [el("label", { for: "name" }, "Dein Spitzname"), feldName],
-    meldung, knopf, !mitName && werAnders(a)), einreichlink);
+    meldung, warSchonDa, knopf, !mitName && werAnders(a)), einreichlink);
   (mitName && (code || !mitCode) ? feldName : feldCode).focus();
 }
 
@@ -236,13 +250,16 @@ async function abschicken(nr, wahl, text) {
 function aufloesung(a, fehler) {
   const f = a.frage, meine = a.wahl || [];
   const dabei = meine.length || a.eingabe;
+  // Mehrere richtige: Alles Gewählte stimmt, aber es fehlt noch etwas. Punkte gibt es dafür nicht.
+  const unvollstaendig = f.mehrere && dabei && !a.warRichtig && meine.every((i) => f.richtig.includes(i));
   const titel = !dabei ? "Keine Antwort abgegeben"
     : f.amNaechsten ? (a.warRichtig ? "Am nächsten dran!" : a.plus ? "Nah dran!" : "Andere waren näher dran")
     : a.warRichtig ? "Richtig!"
     : zumOrdnen(f) && ordnenStellen(f, meine) ? "Teilweise richtig: " + ordnenStellen(f, meine) + " von " + f.folge.length
+    : unvollstaendig ? "Noch nicht vollständig: " + meine.length + " von " + f.richtig.length + " gefunden"
     : "Leider falsch";
   zeigen(kopf(a), el("section", { class: "frageseite" },
-    el("div", { class: "urteil " + (a.warRichtig || a.plus || zumOrdnen(f) && ordnenStellen(f, meine) ? "gut" : "schlecht"), role: "status" }, titel,
+    el("div", { class: "urteil " + (a.warRichtig || a.plus || zumOrdnen(f) && ordnenStellen(f, meine) ? "gut" : unvollstaendig ? "halb" : "schlecht"), role: "status" }, titel,
       a.plus && el("div", { class: "plus" }, "+" + mehrzahl(a.plus, "Punkt", "Punkte")),
       a.plusTempo && el("div", { class: "davon" }, "davon " + a.plusTempo + " für dein Tempo")),
     el("h1", { class: "frage" }, f.text), bildZurFrage(f), tonZurFrage(f),
@@ -253,7 +270,8 @@ function aufloesung(a, fehler) {
       return el("li", { class: "antwort farbe" + i + (richtig ? " richtig" : " falsch") },
         el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text,
           (richtig || meine.includes(i)) && el("span", { class: "darunter" }, richtig && el("span", { class: "haken" }, "✓ richtig"),
-            richtig && meine.includes(i) && " · ", meine.includes(i) && "deine Antwort")));
+            richtig && meine.includes(i) && " · ", meine.includes(i) && "deine Antwort",
+            richtig && dabei && f.mehrere && !meine.includes(i) && " · fehlt bei dir")));
     })),
     erklaerung(f), uebenWeiter(a, fehler)));
 }

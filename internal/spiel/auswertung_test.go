@@ -43,7 +43,7 @@ func TestAuswertung(t *testing.T) {
 	if w[0].Richtig != 3 || w[0].Fehler != "" {
 		t.Errorf("Ein einzelner Fehler gehört nicht hinein: %+v", w[0])
 	}
-	if w[1].Richtig != 1 || w[1].Fehler != "A" || w[1].FehlerAnzahl != 2 || w[1].Loesung != "A + B" {
+	if w[1].Richtig != 1 || w[1].Fehler != "unvollständig, nur A (B fehlt)" || w[1].FehlerAnzahl != 2 || w[1].Loesung != "A + B" {
 		t.Errorf("%+v", w[1])
 	}
 	if w[2].Richtig != 1 || w[2].Fehler != "=Elbe" || w[2].FehlerAnzahl != 2 {
@@ -69,7 +69,7 @@ func TestAuswertung(t *testing.T) {
 
 func TestAuswertungAlsTabelle(t *testing.T) {
 	text := string(AlsTabelle(auswertungsSpiel(t).Auswertung()))
-	if !strings.HasPrefix(text, "\ufeffNr.;Frage;") || !strings.Contains(text, "\r\n2;Schwer;A + B;4;0;1;25;A;2;\r\n") ||
+	if !strings.HasPrefix(text, "\ufeffNr.;Frage;") || !strings.Contains(text, "\r\n2;Schwer;A + B;4;0;1;25;unvollständig, nur A (B fehlt);2;\r\n") ||
 		!strings.Contains(text, ";'=Elbe;2;") || strings.Contains(text, "Kind") || strings.Contains(text, "Geheimnis") {
 		t.Error(text)
 	}

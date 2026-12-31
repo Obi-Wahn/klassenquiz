@@ -98,6 +98,12 @@ li.richtig .balken { background: var(--gut-voll); }
 .haken { color: var(--gut); font-weight: 700; }
 .urteil { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 .8rem; margin-top: 1rem; padding: .7rem 1rem; border-radius: .9rem; color: #fff; text-align: center; font-size: 1.5rem; font-weight: 700; }
 .gut { background: var(--gut-voll); } .schlecht { background: var(--schlecht-voll); }
+.halb { background: var(--warnung); color: var(--warnung-text); }
+/* Der Rechner ist in keinem Netz. Oder: Ein Kind möchte wieder mitspielen */
+.keinnetz, .rueckkehr { background: var(--warnung); color: var(--warnung-text); border-radius: .9rem; padding: 1rem 1.2rem; }
+.keinnetz p, .rueckkehr p { margin: .3rem 0 0; }
+.rueckkehr { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1.2rem; margin: 1rem 0; }
+.rueckkehr .aktionen { margin: 0; }
 
 .liste { list-style: none; padding: 0; margin: 0; }
 .liste li { display: flex; justify-content: space-between; align-items: center; gap: .6rem 1rem; padding: .9rem 0; border-bottom: 1px solid var(--rand); }
