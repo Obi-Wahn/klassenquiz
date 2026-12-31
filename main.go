@@ -15,6 +15,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"klassenquiz/beispiele"
+	"klassenquiz/internal/netz"
+	"klassenquiz/internal/pin"
+	"klassenquiz/internal/server"
 )
 
 var version = "entwicklung" // setzt bauen.sh
@@ -44,17 +49,17 @@ func main() {
 			ordner = filepath.Join(filepath.Dir(programm), "daten")
 		}
 	}
-	pin := &pinSpeicher{pfad: filepath.Join(ordner, "pin.json")}
+	speicher := &pin.Speicher{Pfad: filepath.Join(ordner, "pin.json")}
 	if *pinStatus || *neuePin || *pinStdin {
-		os.Exit(pinBefehl(pin, *pinStatus, *neuePin, *alsJSON))
+		os.Exit(pinBefehl(speicher, *pinStatus, *neuePin, *alsJSON))
 	}
 
 	// Von Hand gestartet (Doppelklick, Terminal) oder von der Schulapp-Zentrale?
 	// Sie leitet die Ausgabe in eine Datei und setzt PORT.
-	vonHand := os.Getenv("PORT") == "" && istTerminal(os.Stdout)
-	if err := starten(*port, ordner, *adresse, pin, vonHand && !*keinBrowser); err != nil {
+	vonHand := os.Getenv("PORT") == "" && netz.IstTerminal(os.Stdout)
+	if err := starten(*port, ordner, *adresse, speicher, vonHand && !*keinBrowser); err != nil {
 		fmt.Fprintln(os.Stderr, "Fehler:", err)
-		if vonHand && istTerminal(os.Stdin) {
+		if vonHand && netz.IstTerminal(os.Stdin) {
 			fmt.Println("Zum Schließen die Eingabetaste drücken.")
 			bufio.NewReader(os.Stdin).ReadString('\n')
 		}
@@ -62,7 +67,7 @@ func main() {
 	}
 }
 
-func starten(port int, ordner, adresse string, pin *pinSpeicher, browser bool) error {
+func starten(port int, ordner, adresse string, speicher *pin.Speicher, browser bool) error {
 	if port == 0 {
 		port = standardPort
 		if p, err := strconv.Atoi(os.Getenv("PORT")); err == nil {
@@ -73,10 +78,10 @@ func starten(port int, ordner, adresse string, pin *pinSpeicher, browser bool) e
 		return fmt.Errorf("Port %d gibt es nicht (erlaubt: 1 bis 65535)", port)
 	}
 	quizze := filepath.Join(ordner, "quizze")
-	if err := beispieleAnlegen(quizze); err != nil {
+	if err := beispiele.Anlegen(quizze); err != nil {
 		return fmt.Errorf("der Ordner %s lässt sich nicht anlegen: %w", quizze, err)
 	}
-	gesetzt, err := pin.gesetzt()
+	gesetzt, err := speicher.Gesetzt()
 	if err != nil {
 		return err
 	}
@@ -86,18 +91,18 @@ func starten(port int, ordner, adresse string, pin *pinSpeicher, browser bool) e
 		return fmt.Errorf("Port %d ist schon belegt oder nicht erlaubt. Läuft das Quiz schon? Sonst mit -port 8600 einen anderen wählen (%w)", port, err)
 	}
 	if !gesetzt {
-		neu, err := pin.zufall()
+		neu, err := speicher.Zufall()
 		if err != nil {
 			return err
 		}
 		fmt.Printf("Erster Start: Die PIN für die Lehrkraft lautet %s\n", neu)
 	}
 
-	s := neuerServer(quizze, pin, port, adresse)
-	s.geheimnis = zentraleGeheimnis()
+	s := server.Neu(quizze, speicher, port, adresse)
+	s.Geheimnis, s.Version = server.ZentraleGeheimnis(), version
 	fmt.Println("Klassenquiz", version, "läuft.")
 	fmt.Printf("  Lehrkraft an diesem Rechner:  http://localhost:%d/lehrkraft\n", port)
-	if ip := s.netzAdresse(); ip != "" {
+	if ip := s.NetzAdresse(); ip != "" {
 		fmt.Printf("  Klasse im Schulnetz:          http://%s/schueler\n", net.JoinHostPort(ip, strconv.Itoa(port)))
 	} else {
 		fmt.Println("  Kein Netzwerk gefunden: Andere Geräte erreichen das Quiz so nicht.")
@@ -105,23 +110,23 @@ func starten(port int, ordner, adresse string, pin *pinSpeicher, browser bool) e
 	fmt.Println("  Quizze liegen in:            ", quizze)
 	fmt.Println("Zum Beenden dieses Fenster schließen oder Strg+C drücken.")
 	if browser {
-		go browserOeffnen(fmt.Sprintf("http://localhost:%d/lehrkraft#k=%s", port, s.startschluessel))
+		go netz.BrowserOeffnen(fmt.Sprintf("http://localhost:%d/lehrkraft#k=%s", port, s.Startschluessel))
 	}
-	// Kein WriteTimeout: Die Live-Verbindungen bleiben offen (Frist je Nachricht in live.go).
-	web := &http.Server{Handler: s.routen(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
+	// Kein WriteTimeout: Die Live-Verbindungen bleiben offen (Frist je Nachricht in internal/server/live.go).
+	web := &http.Server{Handler: s.Routen(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
 		IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
 	return web.Serve(lauscher)
 }
 
 // pinBefehl führt -pin-status, -neue-pin oder -pin-stdin aus (Format der Schulapp-Zentrale).
-func pinBefehl(pin *pinSpeicher, status, neu, alsJSON bool) int {
+func pinBefehl(speicher *pin.Speicher, status, neu, alsJSON bool) int {
 	antwort := map[string]any{"ok": true}
 	var text string
 	var err error
 	switch {
 	case status:
 		var gesetzt bool
-		gesetzt, err = pin.gesetzt()
+		gesetzt, err = speicher.Gesetzt()
 		antwort["action"], antwort["pin_set"] = "status", gesetzt
 		text = "Es ist noch keine PIN gesetzt."
 		if gesetzt {
@@ -129,7 +134,7 @@ func pinBefehl(pin *pinSpeicher, status, neu, alsJSON bool) int {
 		}
 	case neu:
 		var wert string
-		wert, err = pin.zufall()
+		wert, err = speicher.Zufall()
 		antwort["action"], antwort["pin"] = "new", wert
 		text = "Neue PIN für die Lehrkraft: " + wert
 	default:
@@ -137,7 +142,7 @@ func pinBefehl(pin *pinSpeicher, status, neu, alsJSON bool) int {
 		if leseFehler != nil && zeile == "" {
 			err = errors.New("es kam keine PIN über die Standardeingabe")
 		} else {
-			err = pin.setzen(strings.TrimRight(zeile, "\r\n"))
+			err = speicher.Setzen(strings.TrimRight(zeile, "\r\n"))
 		}
 		antwort["action"] = "set"
 		text = "Die PIN ist gesetzt."

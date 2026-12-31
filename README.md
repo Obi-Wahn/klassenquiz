@@ -84,7 +84,7 @@ PIN, QR-Code und Code vom Beamer gelten weiter, zum Beispiel für Gäste. Namen 
 - **Pausieren** hält beides an, bis du es fortsetzt. Danach zählt die Wartezeit von vorn. Ein Zeitlimit läuft dabei weiter, dafür gibt es **Uhr stoppen**.
 - Nach der Auflösung wartet das Quiz immer auf die Lehrkraft, damit Zeit zum Erklären bleibt.
 
-**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Reihenfolge und Zuordnen gibt es für jede richtige Stelle anteilig Punkte. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `wertung.go`.
+**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Bei Reihenfolge und Zuordnen gibt es für jede richtige Stelle anteilig Punkte. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `internal/spiel/wertung.go`.
 
 **Tempo:** Wer schnell richtig antwortet, bekommt bis zu 5 Punkte extra. Die Zeit für eine Frage ist in fünf gleiche Abschnitte geteilt: im ersten gibt es 5 Punkte dazu, im zweiten 4, im letzten noch 1. Bei einer Frage ohne Zeitlimit gelten dafür 30 Sekunden, danach bleibt es bei 10 Punkten. Ändert ein Kind seine Antwort, zählt die Zeit der letzten Änderung. Bei Schätzfragen, bei denen die nächste Schätzung gewinnt, zählt nur die Genauigkeit. Für ein Quiz ohne Zeitdruck lässt sich das Tempo im Frageneditor abschalten.
 
@@ -272,6 +272,19 @@ Möglich sind vier Antworten, wahr oder falsch, Schätzfrage, Antwort eintippen,
 ## Entwickeln
 
 Go ab 1.25. `go test ./...` prüft alles, `go run . -daten daten` startet, `./bauen.sh` baut die Programme und Pakete für alle Systeme nach `dist/` (braucht `zip`).
+
+| Ordner | Inhalt |
+| --- | --- |
+| `main.go` | Start des Programms und seine Optionen |
+| `internal/quiz` | Quiz und Fragen: Textformat lesen und schreiben, Eingaben prüfen |
+| `internal/spiel` | laufende Runde: Teilnehmer, Antworten, Punkte, Auswertung, Üben |
+| `internal/server` | Webserver: Anmeldung, Live-Verbindungen, Editor, Fragenpool, Zentrale |
+| `internal/pin`, `internal/netz`, `internal/zufall` | PIN der Lehrkraft, Adresse im Schulnetz, Codes und Schlüssel |
+| `web` | Seiten für Beamer, Klasse und Lehrkraft |
+| `beispiele` | Quizze, die beim ersten Start angelegt werden |
+| `docs` | Bilder für diese Seite und Lizenz der Schrift |
+
+`internal/quiz` kennt weder Spiel noch Server, `internal/spiel` kennt den Server nicht. Die Tests liegen jeweils neben dem Code.
 
 **Neue Version veröffentlichen:** auf GitHub ein [neues Release](https://github.com/Obi-Wahn/klassenquiz/releases/new) mit einer Versionsnummer wie `v0.2.0` anlegen und veröffentlichen. GitHub testet, baut die Pakete und hängt sie nach ein paar Minuten an das Release. Schlägt etwas fehl, lassen sie sich unter [Actions → Pakete](https://github.com/Obi-Wahn/klassenquiz/actions/workflows/pakete.yml) mit **Run workflow** nachreichen.
 
