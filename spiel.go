@@ -31,7 +31,9 @@ type Teilnehmer struct {
 	ID        int
 	Name      string
 	token     string
-	verbunden int // offene Live-Verbindungen
+	kind      string // Kennung aus der Kinderliste der Schulapp-Zentrale, sonst leer
+	ohneCode  bool   // kam über die Klasse herein, siehe zentrale.go
+	verbunden int    // offene Live-Verbindungen
 	antworten map[int]abgabe
 	uebung    *uebung // nach dem Quiz, sonst nil
 }
@@ -58,15 +60,17 @@ type Spiel struct {
 	// Bild aufdecken, für die aktuelle Frage:
 	aufgedeckt int
 	angehalten bool
-	teilfolge  []int     // zufällige Reihenfolge der Teile
-	bildmarke  string    // geheim, bis die Frage zu sehen ist
-	enthuellt  int       // Siegerehrung: bester schon gezeigter Platz
-	beginn     time.Time // der aktuellen Frage
-	ende       time.Time // des Zeitlimits, sonst leer
+	teilfolge  []int           // zufällige Reihenfolge der Teile
+	bildmarke  string          // geheim, bis die Frage zu sehen ist
+	enthuellt  int             // Siegerehrung: bester schon gezeigter Platz
+	beginn     time.Time       // der aktuellen Frage
+	ende       time.Time       // des Zeitlimits, sonst leer
+	klasse     klasse          // kommt über die Schulapp-Zentrale ohne Code herein, sonst leer
+	entfernt   map[string]bool // Kinder aus der Zentrale, die nur noch mit Code hereinkommen
 }
 
 func neuesSpiel(q *Quiz) *Spiel {
-	return &Spiel{Code: zufallsZiffern(4), quiz: q, mischung: mischungen(q), phase: phaseWarten, bildmarke: zufallsText(), enthuellt: letzterPodest + 1}
+	return &Spiel{Code: zufallsZiffern(4), quiz: q, mischung: mischungen(q), phase: phaseWarten, bildmarke: zufallsText(), enthuellt: letzterPodest + 1, entfernt: map[string]bool{}}
 }
 
 func (s *Spiel) frage() *Frage { return &s.quiz.Fragen[s.nr] }
@@ -96,24 +100,30 @@ func nameSaeubern(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
-func (s *Spiel) beitreten(name string) (*Teilnehmer, error) {
+func (s *Spiel) vorbei() bool { return s.phase == phaseSiegerehrung || s.phase == phaseEnde }
+
+func (s *Spiel) nameVergeben(name string) bool {
+	return slices.ContainsFunc(s.teilnehmer, func(t *Teilnehmer) bool { return strings.EqualFold(t.Name, name) })
+}
+
+func (s *Spiel) beitreten(name string) (*Teilnehmer, error) { return s.aufnehmen(name, maxName) }
+
+func (s *Spiel) aufnehmen(name string, hoechstens int) (*Teilnehmer, error) {
 	name = nameSaeubern(name)
 	if strings.Trim(name, "\u200d ") == "" {
 		return nil, errors.New("Bitte gib einen Spitznamen ein.")
 	}
-	if utf8.RuneCountInString(name) > maxName {
-		return nil, errors.New("Der Name darf höchstens 20 Zeichen lang sein.")
+	if utf8.RuneCountInString(name) > hoechstens {
+		return nil, fmt.Errorf("Der Name darf höchstens %d Zeichen lang sein.", hoechstens)
 	}
-	if s.phase == phaseSiegerehrung || s.phase == phaseEnde {
+	if s.vorbei() {
 		return nil, errors.New("Dieses Quiz ist schon zu Ende.")
 	}
 	if len(s.teilnehmer) >= maxTeilnehmer {
 		return nil, errors.New("Das Quiz ist voll.")
 	}
-	for _, t := range s.teilnehmer {
-		if strings.EqualFold(t.Name, name) {
-			return nil, errors.New("Diesen Namen hat schon jemand. Nimm bitte einen anderen.")
-		}
+	if s.nameVergeben(name) {
+		return nil, errors.New("Diesen Namen hat schon jemand. Nimm bitte einen anderen.")
 	}
 	s.letzteID++
 	t := &Teilnehmer{ID: s.letzteID, Name: name, token: zufallsText(), antworten: map[int]abgabe{}}
@@ -301,6 +311,7 @@ type ansicht struct {
 	Adresse     string              `json:"adresse,omitempty"`
 	Frage       *ansichtFrage       `json:"frage,omitempty"`
 	Teilnehmer  []ansichtTeilnehmer `json:"teilnehmer,omitempty"`
+	Klasse      string              `json:"klasse,omitempty"` // aus der Schulapp-Zentrale, kommt ohne Code herein
 	Anzahl      int                 `json:"anzahl"`
 	Geantwortet int                 `json:"geantwortet"`
 	Fragen      int                 `json:"fragen,omitempty"`
@@ -318,7 +329,11 @@ type ansicht struct {
 	Auswertung     []frageAuswertung `json:"auswertung,omitempty"`  // schwerste Frage zuerst
 	Uebende        int               `json:"uebende,omitempty"`     // so viele üben gerade
 	Vorab          string            `json:"vorab,omitempty"`       // Lösung schon während der Frage
+	Klassen        []klasse          `json:"klassen,omitempty"`     // des Kontos in der Zentrale
+	KlasseID       string            `json:"klasseID,omitempty"`    // davon gewählt
 	// nur Schüler
+	Weg        string        `json:"weg,omitempty"`      // aus der Zentrale, noch nicht dabei: warten, name oder code
+	Zentrale   bool          `json:"zentrale,omitempty"` // spielt mit dem Namen aus der Zentrale
 	Name       string        `json:"name,omitempty"`
 	Wahl       []int         `json:"wahl,omitempty"`
 	Eingabe    string        `json:"eingabe,omitempty"`
@@ -436,7 +451,7 @@ func (s *Spiel) eingabe(t *Teilnehmer) string {
 
 // gemeinsam ist, was Beamer und Lehrkraft beide sehen.
 func (s *Spiel) gemeinsam() ansicht {
-	a := ansicht{Phase: s.phase, Titel: s.quiz.Titel, Code: s.Code, Frage: s.frageAnsicht(true),
+	a := ansicht{Phase: s.phase, Titel: s.quiz.Titel, Code: s.Code, Klasse: s.klasse.Name, Frage: s.frageAnsicht(true),
 		Anzahl: len(s.teilnehmer), Fragen: len(s.quiz.Fragen), TempoMax: s.tempoMax()}
 	for _, t := range s.teilnehmer {
 		_, geantwortet := t.antworten[s.nr]
@@ -525,7 +540,7 @@ func vorab(f *Frage) string {
 }
 
 func (s *Spiel) schuelerAnsicht(t *Teilnehmer) ansicht {
-	a := ansicht{Phase: s.phase, Titel: s.quiz.Titel, Name: t.Name, Frage: s.frageAnsicht(false),
+	a := ansicht{Phase: s.phase, Titel: s.quiz.Titel, Name: t.Name, Zentrale: t.kind != "", Frage: s.frageAnsicht(false),
 		Fragen: len(s.quiz.Fragen), TempoMax: s.tempoMax()}
 	switch s.phase {
 	case phaseFrage:

@@ -45,7 +45,7 @@ func (s *Spiel) uebenStarten(t *Teilnehmer, nurFalsche bool) error {
 		return errors.New("Du hattest alles richtig.")
 	}
 	spiel := neuesSpiel(s.uebungsquiz())
-	ich, err := spiel.beitreten(t.Name)
+	ich, err := spiel.aufnehmen(t.Name, maxZentraleName+4)
 	if err != nil {
 		return err
 	}

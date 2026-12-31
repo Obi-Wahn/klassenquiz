@@ -58,10 +58,19 @@ Die [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp-control-center) ins
 
 Die PIN der Lehrkraft steht auf der Karte unter **Lehrer-PIN**. Dort lässt sie sich auch zurücksetzen. Neue Versionen holt **Aktualisieren**, die eigenen Quizze bleiben dabei erhalten.
 
+**Ohne PIN und ohne Code:** Wer in der Zentrale angemeldet ist, muss sich im Quiz nicht noch einmal anmelden. Dafür muss auch die Zentrale aktuell sein und das Quiz nach dem Aktualisieren einmal neu starten.
+
+- **Lehrkräfte** öffnen das Quiz mit **Admin-Bereich** an der Karte und sind gleich drin. Alle Lehrkräfte sehen dieselben Quizze, und es läuft immer nur ein Quiz.
+- **Die Klasse:** Nach dem Start eines Quiz wählt die Lehrkraft, welche ihrer Klassen spielt. Hat sie nur eine, ist diese schon gewählt.
+- **Kinder aus der Kinderliste** tippen in der Zentrale auf die Kachel und sind mit ihrem Namen dabei. Läuft noch kein Quiz, wartet die Seite darauf. Dieser Name steht dann auch auf dem Beamer. Sitzt am iPad ein anderes Kind, hilft **Abmelden** auf der Warteseite.
+- **Klassen ohne Kinderliste** geben nur einen Spitznamen ein.
+
+PIN, QR-Code und Code vom Beamer gelten weiter, zum Beispiel für Gäste. Namen und Klassen aus der Zentrale liegen nur im Arbeitsspeicher.
+
 ## Ablauf im Unterricht
 
 1. Auf der Seite der Lehrkraft ein Quiz **starten** und die **Beamer-Ansicht** öffnen (am besten in einem eigenen Fenster auf dem Beamer).
-2. Die Klasse scannt den QR-Code oder öffnet die angezeigte Adresse, gibt Code und Spitznamen ein.
+2. Die Klasse scannt den QR-Code oder öffnet die angezeigte Adresse, gibt Code und Spitznamen ein. [Mit der Schulapp-Zentrale](#mit-der-schulapp-zentrale) geht es auch ohne Code.
 3. **Erste Frage zeigen**, antworten lassen, **Auflösen**, **Zwischenstand zeigen**, **Nächste Frage**. Bis zur Auflösung lässt sich eine Antwort noch ändern. **Lösung nur hier zeigen** blendet sie auf der Seite der Lehrkraft schon vorher ein.
 4. Nach der letzten Frage folgt die **Siegerehrung**: Platz 3, 2 und 1 erscheinen nacheinander auf dem Beamer, danach die Tabelle mit allen.
 5. Solange die Tabelle zu sehen ist, kann jedes Kind auf seinem Gerät **üben**: alle Fragen oder nur die falschen, mit der Lösung nach jeder Antwort. Das Ergebnis des Quiz ändert sich dadurch nicht. **Fertig, Ergebnisse löschen** beendet auch das Üben.
@@ -90,7 +99,7 @@ Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse lös
 | --- | --- |
 | `/schueler` | die Klasse |
 | `/schueler/frage` | eigene Fragen einreichen, solange es offen ist |
-| `/lehrkraft` | Steuerung, Frageneditor und Fragenpool, mit PIN |
+| `/lehrkraft` | Steuerung, Frageneditor und Fragenpool, mit PIN oder über die Schulapp-Zentrale |
 | `/beamer` | Anzeige für alle, ohne PIN |
 
 ## Eigene Quizze

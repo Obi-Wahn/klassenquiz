@@ -5,7 +5,10 @@ let auswahlFrage = "";
 let ohneBild = "";     // letzte Ansicht ohne den Stand beim Aufdecken
 let entwurf = "";      // getippte, noch nicht abgeschickte Antwort
 
-const live = verbinden("/api/schueler/live", (a) => {
+let live, anmeldefehler = "";
+ausDerZentrale().then((f) => { anmeldefehler = f; live = verbinden("/api/schueler/live", ansichtNeu); });
+
+function ansichtNeu(a) {
   // Neue Frage: alte Auswahl vergessen
   const kennung = a.frage ? a.phase + a.frage.nr + a.frage.text : "";
   const neu = kennung !== auswahlFrage;
@@ -24,7 +27,7 @@ const live = verbinden("/api/schueler/live", (a) => {
     const weiter = document.getElementById("weiter");
     if (weiter) weiter.focus({ preventScroll: true });
   }
-});
+}
 
 function zeichnen(fehler) {
   const a = ansicht;
@@ -34,7 +37,8 @@ function zeichnen(fehler) {
       return zeigen(kopf(a), el("section", { class: "mitte" },
         el("h1", {}, "Du bist dabei!"),
         el("p", {}, "Gleich geht es los. Schau nach vorne."),
-        a.tempoMax && el("p", { class: "leise" }, tempoHinweis(a))));
+        a.tempoMax && el("p", { class: "leise" }, tempoHinweis(a)),
+        a.zentrale && werAnders(a)));
     case "frage": return frage(a, fehler);
     case "aufloesung": return aufloesung(a, fehler);
     case "uebungsende": return uebungsende(a, fehler);
@@ -59,14 +63,27 @@ function kopf(a) {
 
 function beitreten() {
   // Nur der Hinweis hat sich geändert: Schon Getipptes bleibt stehen
+  const a = ansicht;
+  const stand = [a.weg, a.name, a.klasse, a.fehler].join("|");
   const schonDa = document.getElementById("einreichen");
-  if (schonDa) { schonDa.hidden = !ansicht.einreichen; return; }
+  if (schonDa && schonDa.dataset.stand === stand) { schonDa.hidden = !ansicht.einreichen; return; }
+  const einreichlink = el("p", { id: "einreichen", "data-stand": stand, class: "zentriert", hidden: !a.einreichen },
+    el("a", { class: "knopf", href: "/schueler/frage" }, "Eigene Frage einreichen"));
+  const leiste = el("header", { class: "kopf" }, el("span", { class: "name" }, "Klassenquiz"), el("span", { class: "schub" }), modusKnopf());
+  if (a.weg === "warten") {
+    return zeigen(leiste, el("section", { class: "mitte" },
+      el("h1", {}, a.name ? "Hallo " + a.name + "!" : "Hallo Klasse " + a.klasse + "!"),
+      a.fehler ? el("p", { class: "fehler", role: "alert" }, a.fehler)
+        : el("p", {}, a.name ? "Sobald deine Lehrkraft ein Quiz startet, bist du dabei." : "Sobald deine Lehrkraft ein Quiz startet, geht es hier weiter."),
+      a.name && werAnders(a)), einreichlink);
+  }
+  const mitCode = a.weg !== "name", mitName = a.weg !== "code";
   const code = new URLSearchParams(location.search).get("code") || "";
-  const meldung = el("p", { class: "fehler", role: "alert" });
-  const feldCode = el("input", { id: "code", inputmode: "numeric", autocomplete: "off", maxlength: 6, required: true, value: code });
-  const feldName = el("input", { id: "name", autocomplete: "off", autocapitalize: "words", spellcheck: "false", maxlength: 20, required: true });
+  const meldung = el("p", { class: "fehler", role: "alert" }, anmeldefehler);
+  const feldCode = el("input", { id: "code", inputmode: "numeric", autocomplete: "off", maxlength: 6, required: mitCode, value: code });
+  const feldName = el("input", { id: "name", autocomplete: "off", autocapitalize: "words", spellcheck: "false", maxlength: 20, required: mitName });
   const knopf = el("button", { class: "haupt" }, "Mitmachen");
-  zeigen(el("header", { class: "kopf" }, el("span", { class: "name" }, "Klassenquiz"), el("span", { class: "schub" }), modusKnopf()), el("form", {
+  zeigen(leiste, el("form", {
     class: "karte", onsubmit: async (e) => {
       e.preventDefault();
       knopf.disabled = true;
@@ -80,13 +97,18 @@ function beitreten() {
       }
     },
   },
-    el("h1", {}, "Mitmachen beim Quiz"),
-    el("label", { for: "code" }, "Code vom Beamer"), feldCode,
-    el("label", { for: "name" }, "Dein Spitzname"), feldName,
-    meldung, knopf),
-    el("p", { id: "einreichen", class: "zentriert", hidden: !ansicht.einreichen },
-      el("a", { class: "knopf", href: "/schueler/frage" }, "Eigene Frage einreichen")));
-  (code ? feldName : feldCode).focus();
+    el("h1", {}, mitName ? "Mitmachen beim Quiz" : "Hallo " + a.name + "!"),
+    mitCode && [el("label", { for: "code" }, "Code vom Beamer"), feldCode],
+    mitName && [el("label", { for: "name" }, "Dein Spitzname"), feldName],
+    meldung, knopf, !mitName && werAnders(a)), einreichlink);
+  (mitName && (code || !mitCode) ? feldName : feldCode).focus();
+}
+
+// Geteiltes iPad: Hier sitzt vielleicht ein anderes Kind als das angemeldete
+function werAnders(a) {
+  return el("p", {}, el("button", { type: "button", class: "klein", onclick: async () => {
+    try { await senden("/api/schueler/abmelden"); live.neu(); } catch (f) { zeichnen(); }
+  } }, "Nicht " + a.name + "? Abmelden"));
 }
 
 function fragenkopf(a) {
