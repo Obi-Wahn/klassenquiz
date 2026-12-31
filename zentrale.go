@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -21,12 +22,24 @@ import (
 // Er sagt, wer kommt und für welche Klassen, gilt eine Minute und nur einmal. PIN und Code vom Beamer
 // bleiben daneben gültig. Alles hier liegt nur im Arbeitsspeicher.
 const (
-	zentraleUmgebung = "KLASSENQUIZ_ZENTRALE_SCHLUESSEL"
+	zentraleUmgebung = "ZENTRALE_SCHLUESSEL"             // gilt für alle Apps der Zentrale
+	zentraleFrueher  = "KLASSENQUIZ_ZENTRALE_SCHLUESSEL" // so heißt es bei einer älteren Zentrale
+	minGeheimnis     = 32                                // kürzer: zählt nicht, das Quiz läuft ohne Zentrale
 	zentraleApp      = "klassenquiz"
 	zentraleVersion  = 1
 	zentraleDauer    = 12 * time.Hour // so lange gilt auch die Anmeldung in der Zentrale
 	maxZentraleName  = 30             // wie in der Kinderliste der Zentrale
 )
+
+// zentraleGeheimnis liest das Geheimnis der Zentrale aus der Umgebung, "" ohne Zentrale.
+func zentraleGeheimnis() string {
+	for _, name := range []string{zentraleUmgebung, zentraleFrueher} {
+		if g := strings.TrimSpace(os.Getenv(name)); len(g) >= minGeheimnis {
+			return g
+		}
+	}
+	return ""
+}
 
 type klasse struct {
 	ID   string `json:"id"`
