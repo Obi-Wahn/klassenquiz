@@ -84,6 +84,9 @@ func Schreiben(q *Quiz) []byte {
 				zeile("Paar:", PaarText(f.Links[i], a))
 			}
 		}
+		if f.Erklaerung != "" {
+			zeile("Erklärung:", f.Erklaerung)
+		}
 	}
 	return []byte(b.String())
 }

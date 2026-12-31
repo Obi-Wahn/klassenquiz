@@ -35,10 +35,11 @@ type Frage struct {
 	TonGeraete bool   // auch auf den Schülergeräten abspielbar
 	Aufdecken  int    // Bild stückweise zeigen: Sekunden je Teil, aufdeckVonHand oder 0
 
-	Loesungen []string // eingetippte Antwort: alles, was als richtig gilt
-	Zeit      int      // Zeitlimit in Sekunden, 0: wie beim Quiz, ohneZeitlimit: keins
-	Zuordnung          // nur im Fragenpool
-	Notizen   []string // Zeilen mit #, damit der Editor sie nicht verliert
+	Loesungen  []string // eingetippte Antwort: alles, was als richtig gilt
+	Erklaerung string   // erscheint mit der Lösung, freiwillig
+	Zeit       int      // Zeitlimit in Sekunden, 0: wie beim Quiz, ohneZeitlimit: keins
+	Zuordnung           // nur im Fragenpool
+	Notizen    []string // Zeilen mit #, damit der Editor sie nicht verliert
 }
 
 // Zuordnung hilft, eine Frage im Fragenpool wiederzufinden. Beim Quiz stehen Fach und Klasse im Kopf.

@@ -49,6 +49,7 @@ function textOeffnen(text) {
   textmodus = true;
   textbox.value = text;
   aufbauen();
+  kiZeichnen();
   pruefen();
   textbox.focus();
   textbox.setSelectionRange(0, 0);
@@ -142,8 +143,10 @@ function textansicht() {
   return [
     el("section", { class: "haupt-teil" },
       el("div", { class: "titelzeile" }, umschalter(), wahl,
+        el("button", { type: "button", id: "ki-knopf", "aria-expanded": String(kiOffen), onclick: kiUmschalten }, "KI-Vorlage"),
         el("button", { type: "button", onclick: textKopieren }, "Kopieren"),
         el("button", { type: "button", onclick: textLaden }, "Herunterladen")),
+      kibereich,
       el("label", { class: "feld", for: "quiztext" }, "Eine Leerzeile trennt die Fragen. Text aus einem anderen Programm lässt sich hier einfügen."), textbox,
       el("p", { class: "leise" }, "Bilder und Töne stehen im Text nur mit Namen. Mit „Exportieren“ auf der Seite „Quizze“ sind sie dabei.")),
     el("aside", { class: "seite" }, pruefergebnis,
@@ -155,6 +158,7 @@ function textansicht() {
           regel("Lösung: Seine", "Antwort eintippen. Jede weitere Zeile „Lösung:“ gilt auch"),
           regel("1. Karl der Große", "Reihenfolge, die Nummern sind die Lösung"),
           regel("Italien = Rom", "Zuordnen, ein Paar je Zeile"),
+          regel("Erklärung: …", "erscheint mit der Lösung, bei jeder Frage möglich"),
           regel("Zeit: 30", "Zeitlimit in Sekunden für diese Frage, vor der ersten Frage für das ganze Quiz"),
           regel("# Notiz", "sieht die Klasse nicht")),
         el("p", { class: "leise" }, "„Frage:“ darf fehlen, wenn eine Leerzeile davorsteht. Oben gehen „Titel:“, „Fach:“ und „Klasse:“."))),

@@ -255,5 +255,5 @@ function aufloesung(a, fehler) {
           (richtig || meine.includes(i)) && el("span", { class: "darunter" }, richtig && el("span", { class: "haken" }, "✓ richtig"),
             richtig && meine.includes(i) && " · ", meine.includes(i) && "deine Antwort")));
     })),
-    uebenWeiter(a, fehler)));
+    erklaerung(f), uebenWeiter(a, fehler)));
 }

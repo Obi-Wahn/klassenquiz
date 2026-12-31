@@ -21,12 +21,15 @@ func strichAngleichen(zeile string) string {
 	return zeile
 }
 
+// codeZaun ist die Zeile, mit der ChatGPT und andere einen Textblock umrahmen. Beim Kopieren kommt sie manchmal mit.
+var codeZaun = regexp.MustCompile("^```\\w*$")
+
 // bekannteZeile sagt, ob die Zeile mit einem Zeichen oder Wort des Formats beginnt.
 func bekannteZeile(schluessel string) bool {
 	switch schluessel {
 	case "+", "-", "nummer", "wahr", "falsch", "titel:", "fach:", "klasse:", "thema:", "frage:", "tempo:", "zeit:",
 		"schätzen:", "schaetzen:", "toleranz:", "einheit:", "lösung:", "loesung:", "bild:", "paar:",
-		"ton:", "ton auf geräten:", "ton auf geraeten:", "aufdecken:":
+		"ton:", "ton auf geräten:", "ton auf geraeten:", "aufdecken:", "erklärung:", "erklaerung:":
 		return true
 	}
 	return false

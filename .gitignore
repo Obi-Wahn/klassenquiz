@@ -2,3 +2,4 @@
 /dist/
 /klassenquiz
 *.exe
+node_modules/

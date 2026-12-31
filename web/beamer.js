@@ -33,7 +33,7 @@ function zeichnen(a) {
       f.mehrere && el("p", { class: "leise" }, "Mehrere Antworten sind richtig."),
       zumOrdnen(f) && !geloest(f) && el("p", { class: "leise" }, aufgabe(f)),
       tonZurFrage(f),
-      f.bild ? el("div", { class: "mit-bild" }, bildZurFrage(f), antwortbereich(f, a.geantwortet)) : antwortbereich(f, a.geantwortet)),
+      f.bild ? el("div", { class: "mit-bild" }, bildZurFrage(f), antwortbereich(f, a.geantwortet)) : antwortbereich(f, a.geantwortet), erklaerung(f)),
     el("div", { class: "fuss stimmen" }, el("span", {}, a.weiterUm ? "Alle haben geantwortet, gleich kommt die Lösung." : ergebnissatz(f, a.geantwortet, a.anzahl)),
       !geloest(f) && el("span", { class: "spur", "aria-hidden": "true" }, anteil)));
 }

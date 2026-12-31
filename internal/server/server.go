@@ -64,7 +64,7 @@ func (s *Server) Routen() http.Handler {
 		"/web/fragen.js": "fragen.js", "/web/fragenfelder.js": "fragenfelder.js",
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
 		"/web/fragearten.js": "fragearten.js", "/web/artenfelder.js": "artenfelder.js", "/web/fragearten.css": "fragearten.css",
-		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/textansicht.js": "textansicht.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/uhr.js": "uhr.js", "/web/modus.js": "modus.js",
+		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/textansicht.js": "textansicht.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/uhr.js": "uhr.js", "/web/entwurf.js": "entwurf.js", "/web/sortieren.js": "sortieren.js", "/web/kivorlage.js": "kivorlage.js", "/web/modus.js": "modus.js",
 		"/web/effekte.js": "effekte.js", "/web/toene.js": "toene.js", "/web/effekte.css": "effekte.css",
 		"/web/schrift/lexend.woff2": "schrift/lexend.woff2", "/web/schrift/lexend-ext.woff2": "schrift/lexend-ext.woff2", "/web/symbol.svg": "symbol.svg",
 	} {
@@ -115,6 +115,7 @@ func (s *Server) Routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/kopieren", s.nurLehrkraft(s.quizKopieren))
 	mux.HandleFunc("GET /api/lehrkraft/weitergeben", s.nurLehrkraft(s.quizWeitergeben))
 	mux.HandleFunc("POST /api/lehrkraft/uebernehmen", s.nurLehrkraft(s.quizUebernehmen))
+	mux.HandleFunc("GET /api/lehrkraft/quizze", s.nurLehrkraft(s.quizListe))
 	mux.HandleFunc("GET /api/lehrkraft/faecher", s.nurLehrkraft(s.faecher))
 	mux.HandleFunc("GET /api/lehrkraft/bild", s.nurLehrkraft(s.bildVorschau))
 	mux.HandleFunc("POST /api/lehrkraft/bild", s.nurLehrkraft(s.bildHochladen))

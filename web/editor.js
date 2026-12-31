@@ -25,6 +25,59 @@ const demoText = () => { demoknopf.textContent = geaendert || !quiz.datei ? "Spe
 
 const uploads = () => { speicherknopf.disabled = demoknopf.disabled = laeuft > 0; };
 
+// ---------- Entwurf ----------
+
+let entwurfName = quiz.datei || adresse.get("entwurf") || "neu-" + Date.now().toString(36);
+let entwurfUhr = 0;
+const offeneAenderung = "Noch nicht gespeichert.";
+
+function entwurfSichern() {
+  clearTimeout(entwurfUhr);
+  const { datei, stand, titel, fach, klasse, zeit, ohneTempo, notizen } = quiz;
+  const da = entwurfSchreiben(entwurfName, { zeit: Date.now(), text: textmodus ? textbox.value : null,
+    quiz: { datei, stand, titel, fach, klasse, zeit, ohneTempo, notizen, fragen: quiz.fragen.map(entwurfsfrage) } });
+  // Nach dem Neuladen geht ein neues Quiz gleich hier weiter
+  if (da && !datei) history.replaceState(null, "", "/lehrkraft/editor?entwurf=" + encodeURIComponent(entwurfName));
+  if (da && status.textContent === offeneAenderung) melden("Noch nicht gespeichert, Entwurf gesichert.");
+}
+
+const entwurfsfrage = ({ laedt, tonLaedt, fehler, ...f }) => f;
+const ausEntwurf = (f) => ({ ...neueFrage(f.art), ...f, id: naechsteId++ });
+
+function entwurfWeg() {
+  clearTimeout(entwurfUhr);
+  entwurfLoeschen(entwurfName);
+}
+
+// Hat sich das Quiz seitdem geändert oder fehlt es, wird der Entwurf ein neues Quiz. So überschreibt er nichts.
+function entwurfOeffnen(e, passt) {
+  quiz = { ...e.quiz, fragen: e.quiz.fragen.map(ausEntwurf) };
+  if (!passt && quiz.datei) {
+    entwurfLoeschen(entwurfName);
+    quiz.datei = quiz.stand = "";
+    if (quiz.titel) quiz.titel += " (Entwurf)";
+    entwurfName = "neu-" + Date.now().toString(36);
+    if (e.text) e.text = e.text.replace(/^(\s*titel:.*?)\s*$/im, "$1 (Entwurf)");
+  }
+  aktiv = quiz.fragen[0] || "quiz";
+  if (e.text === null) { aufbauen(); zeichnen(); } else textOeffnen(e.text);
+  merken();
+}
+
+function entwurfAnbieten(e, passt, ohne) {
+  zeigen(el("header", { class: "kopf" }, el("a", { href: "/lehrkraft" }, "← Quizze"), el("span", { class: "schub" }), modusKnopf()),
+    el("section", { class: "mitte" }, el("h1", {}, "Hier liegt noch ein Entwurf"),
+      el("p", {}, "„" + (e.quiz.titel || "Ohne Titel") + "“, " + entwurfZeit(e.zeit) + ". Diese Änderungen sind noch nicht gespeichert."),
+      !passt && el("p", {}, "Das gespeicherte Quiz wurde danach geändert. Der Entwurf öffnet sich deshalb als eigenes neues Quiz."),
+      el("div", { class: "uebenwahl" },
+        el("button", { type: "button", class: "haupt", onclick: () => entwurfOeffnen(e, passt) }, "Entwurf weiterschreiben"),
+        el("button", { type: "button", onclick: () => { entwurfWeg(); ohne(); } }, "Entwurf verwerfen und Quiz öffnen"))));
+}
+
+// Schließt das iPad den Tab im Hintergrund, kommt kein beforeunload
+const sofortSichern = () => { if (geaendert) entwurfSichern(); };
+window.addEventListener("pagehide", sofortSichern);
+document.addEventListener("visibilitychange", () => { if (document.hidden) sofortSichern(); });
 window.addEventListener("beforeunload", (e) => { if (geaendert) e.preventDefault(); });
 
 function merken() {
@@ -32,7 +85,9 @@ function merken() {
   demoText();
   if (sicher) { sicher = ""; zeichnen(); }
   if (!textmodus) listeZeichnen();
-  melden("Noch nicht gespeichert.");
+  melden(offeneAenderung);
+  clearTimeout(entwurfUhr);
+  entwurfUhr = setTimeout(entwurfSichern, 600);
 }
 
 function melden(text, istFehler) {
@@ -64,11 +119,16 @@ function listeZeichnen() {
   quizname.replaceChildren(quiz.titel || "Neues Quiz", el("small", {}, [quiz.fach, quiz.klasse && "Klasse " + quiz.klasse].filter(Boolean).join(" · ")));
   const vorher = liste.querySelector(".fragenliste"), hoehe = vorher ? vorher.scrollTop : 0;
   const fragen = el("ol", { class: "fragenliste" }, quiz.fragen.map((f, i) =>
-    el("li", {}, listenknopf(f, i + 1, f.text || "Noch ohne Text", arten[f.art], fehlerFrage === f))));
+    el("li", {}, listenknopf(f, i + 1, f.text || "Noch ohne Text", arten[f.art], fehlerFrage === f), quiz.fragen.length > 1 && griff())));
+  sortierbar(fragen, (von, nach) => {
+    quiz.fragen.splice(nach, 0, ...quiz.fragen.splice(von, 1));
+    merken(); zeichnen();
+  });
   liste.replaceChildren(umschalter(),
     listenknopf("quiz", "", "Titel und Einstellungen", "Fach, Klasse, Zeitlimit"), fragen,
     el("button", { type: "button", class: "breit", id: "dazu", onclick: () => oeffnen("neu", "art-auswahl") }, "＋ Frage hinzufügen"),
-    el("button", { type: "button", class: "breit", id: "ausPool", onclick: () => { oeffnen("neu"); poolOeffnen(); } }, "＋ Aus dem Fragenpool"));
+    el("button", { type: "button", class: "breit", id: "ausPool", onclick: () => { oeffnen("neu"); poolOeffnen(); } }, "＋ Aus dem Fragenpool"),
+    el("button", { type: "button", class: "breit", id: "ausQuiz", onclick: () => { oeffnen("neu"); quizWaehlen(); } }, "＋ Aus einem anderen Quiz"));
   fragen.scrollTop = hoehe;
 }
 
@@ -110,6 +170,13 @@ function karte(f, nr) {
   return el("section", { id, "aria-label": "Frage " + (nr + 1) },
     el("div", { class: "titelzeile" }, el("h1", {}, "Frage " + (nr + 1)),
       schieben(-1, "oben", "↑ Nach oben"), schieben(1, "unten", "↓ Nach unten"),
+      el("button", { type: "button", class: "klein", id: id + "doppelt", disabled: f.laedt || f.tonLaedt, onclick: () => {
+        const kopie = ausEntwurf(JSON.parse(JSON.stringify(entwurfsfrage(f))));
+        quiz.fragen.splice(nr + 1, 0, kopie);
+        aktiv = kopie;
+        merken();
+        oeffnen(kopie, "f" + kopie.id + "text");
+      } }, "Duplizieren"),
       el("button", {
         type: "button", class: "klein" + (weg ? " sicher" : ""), id: id + "weg", "aria-label": weg ? null : "Frage " + (nr + 1) + " löschen", onclick: () => {
           if (!weg) { sicher = id; return zeichnen(id + "weg"); }
@@ -157,18 +224,51 @@ async function poolOeffnen() {
     pool = inhalt.pool;
     if (!pool.length) throw new Error(inhalt.fehler || "Der Fragenpool ist noch leer. Er füllt sich mit den Fragen, die du unter „Fragen der Klasse“ aufnimmst.");
   } catch (e) { return poolbereich.replaceChildren(el("p", { class: "fehler", role: "alert" }, e.knoten || e.message)); }
+  poolbereich.replaceChildren(el("section", { class: "karte", "aria-label": "Fragenpool" }, uebernahme(pool, "ausPool")));
+  poolbereich.scrollIntoView({ block: "nearest" });
+}
+
+// Fragen zum Ankreuzen, für den Pool und für andere Quizze. knopf bekommt nach „Abbrechen“ den Fokus.
+function uebernahme(pool, knopf) {
   const gewaehlt = new Set();
-  const zu = () => { poolbereich.replaceChildren(); document.getElementById("ausPool").focus(); };
+  const zu = () => { poolbereich.replaceChildren(); document.getElementById(knopf).focus(); };
   const dazu = el("button", { type: "button", class: "haupt", disabled: true, onclick: () => {
     frageDazu(...pool.filter((p) => gewaehlt.has(p.id)).map((p) => vomServer(p.frage)));
   } }, "Übernehmen");
-  poolbereich.replaceChildren(el("section", { class: "karte", "aria-label": "Fragenpool" },
+  return el("div", {},
     poolliste(pool, gewaehlt, () => {
       dazu.disabled = !gewaehlt.size;
       dazu.textContent = gewaehlt.size ? mehrzahl(gewaehlt.size, "Frage", "Fragen") + " übernehmen" : "Übernehmen";
     }),
-    el("div", { class: "aktionen" }, dazu, el("button", { type: "button", onclick: zu }, "Abbrechen"))));
+    el("div", { class: "aktionen" }, dazu, el("button", { type: "button", onclick: zu }, "Abbrechen")));
+}
+
+// ---------- Aus einem anderen Quiz ----------
+
+async function quizWaehlen() {
+  const fragen = el("div", {}), fehlt = (e) => el("p", { class: "fehler", role: "alert" }, e.knoten || e.message);
+  let quizze;
+  try {
+    quizze = (await holen("/api/lehrkraft/quizze")).quizze.filter((q) => q.datei !== quiz.datei);
+    if (!quizze.length) throw new Error("Es gibt noch kein anderes Quiz.");
+  } catch (e) { return poolbereich.replaceChildren(fehlt(e)); }
+  const wahl = el("select", { id: "quizwahl", onchange: async () => {
+    const datei = wahl.value;
+    fragen.replaceChildren();
+    if (!datei) return;
+    let neu;
+    try {
+      const inhalt = await holen("/api/lehrkraft/quiz?datei=" + encodeURIComponent(datei));
+      neu = uebernahme(inhalt.fragen.map((frage, i) => ({ id: "quiz" + i, frage })), "ausQuiz");
+    } catch (e) { neu = fehlt(e); }
+    if (wahl.value === datei) fragen.replaceChildren(neu); // inzwischen kann ein anderes gewählt sein
+  } }, el("option", { value: "" }, "Bitte auswählen …"),
+  quizze.map((q) => el("option", { value: q.datei }, [q.titel, q.fach, q.klasse && "Klasse " + q.klasse].filter(Boolean).join(" · "))));
+  poolbereich.replaceChildren(el("section", { class: "karte", "aria-label": "Anderes Quiz" },
+    el("label", { class: "feld", for: "quizwahl" }, "Aus welchem Quiz?"), wahl,
+    el("p", { class: "leise" }, "Die Fragen werden kopiert, das andere Quiz bleibt, wie es ist."), fragen));
   poolbereich.scrollIntoView({ block: "nearest" });
+  wahl.focus();
 }
 
 // ---------- Laden, Speichern, Löschen ----------
@@ -205,6 +305,9 @@ async function speichern() {
       throw new Error(inhalt.fehler || "Das Speichern hat nicht geklappt.");
     }
     quiz.datei = inhalt.datei; quiz.stand = inhalt.stand;
+    entwurfWeg();
+    entwurfName = quiz.datei;
+    if (geaendert) entwurfSichern(); // beim Speichern weitergetippt
     history.replaceState(null, "", "/lehrkraft/editor?datei=" + encodeURIComponent(quiz.datei));
     if (fehlerFrage) { fehlerFrage = null; zeichnen(); }
     loeschknopf();
@@ -231,6 +334,7 @@ function loeschknopf(frage) {
       try {
         await senden("/api/lehrkraft/loeschen", { datei: quiz.datei });
         geaendert = false;
+        entwurfWeg();
         location.href = "/lehrkraft";
       } catch (e) { melden(e.message, true); }
     },
@@ -266,17 +370,34 @@ function quizfelder() {
 }
 
 (async () => {
-  bekannt = await fetch("/api/lehrkraft/faecher").then((a) => (a.ok ? a.json() : {})).catch(() => ({}));
+  let angemeldet = true;
+  bekannt = await fetch("/api/lehrkraft/faecher").then((a) => { angemeldet = a.status !== 401; return a.ok ? a.json() : {}; }).catch(() => ({}));
+  const e = entwurfLesen(entwurfName);
+  const sofort = Boolean(e && adresse.get("entwurf")); // auf der Seite der Lehrkraft oder durch Neuladen gewählt
+  if (e && !angemeldet) { // die Lösungen im Entwurf sind nur für die Lehrkraft
+    return zeigen(el("h1", {}, "Bitte neu anmelden"), el("p", {}, "Dein Entwurf bleibt erhalten."),
+      el("p", {}, el("a", { href: "/lehrkraft", class: "knopf" }, "Zur Anmeldung")));
+  }
+  if (e && !quiz.datei) return entwurfOeffnen(e, true);
   if (quiz.datei) {
     const antwort = await fetch("/api/lehrkraft/quiz?datei=" + encodeURIComponent(quiz.datei)).catch(() => null);
     const inhalt = antwort ? await antwort.json().catch(() => ({})) : {};
+    if (e && antwort && [404, 409].includes(antwort.status)) return entwurfOeffnen(e, false); // gelöscht oder unlesbar
     if (!antwort || !antwort.ok) {
       return zeigen(el("h1", {}, "Das Quiz lässt sich nicht öffnen"),
         el("p", { class: "fehler" }, inhalt.fehler || "Keine Verbindung zum Quiz-Programm."),
         el("p", {}, el("a", { href: "/lehrkraft", class: "knopf" }, "← Zur Quiz-Auswahl")));
     }
     quiz = { ...inhalt, notizen: inhalt.notizen || [], fragen: inhalt.fragen.map(vomServer) };
+    if (e) {
+      const passt = e.quiz.stand === inhalt.stand;
+      return sofort && passt ? entwurfOeffnen(e, true) : entwurfAnbieten(e, passt, oeffnenOhne);
+    }
   }
+  return oeffnenOhne();
+})();
+
+async function oeffnenOhne() {
   // Vom Fragenpool her: neues Quiz mit den angekreuzten Fragen
   const ausPool = (adresse.get("pool") || "").split(",").filter(Boolean);
   let fehler = "";
@@ -299,4 +420,4 @@ function quizfelder() {
   if (adresse.get("ansicht") === "text") return zumText();
   if (fehler) melden(fehler, true);
   if (!quiz.datei) titel.focus();
-})();
+}

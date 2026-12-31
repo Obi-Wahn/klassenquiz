@@ -38,6 +38,7 @@ type ansichtFrage struct {
 	AllesRichtig int      `json:"allesRichtig"`
 	Loesung      string   `json:"loesung,omitempty"` // Schätzen und Eintippen
 	Hinweis      string   `json:"hinweis,omitempty"`
+	Erklaerung   string   `json:"erklaerung,omitempty"`
 }
 
 type ansichtTeilnehmer struct {
@@ -135,6 +136,7 @@ func (s *Spiel) frageAnsicht(verteilung bool) *ansichtFrage {
 	if s.Phase == PhaseAufloesung {
 		a.Richtig = f.Richtig
 		a.Loesung, a.Hinweis = s.loesung()
+		a.Erklaerung = f.Erklaerung
 		if f.ZumOrdnen() {
 			a.Folge = f.Antworten
 		}

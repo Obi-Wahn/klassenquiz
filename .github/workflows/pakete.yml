@@ -38,6 +38,33 @@ jobs:
           GOOS=windows go vet ./...
           GOOS=darwin go vet ./...
 
+  # Diese beiden halten kein Release auf: Eine neu gemeldete Lücke oder ein hängender Browser soll nur auffallen.
+  browser:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Ganzer Durchlauf im Browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node tests/browser/durchlauf.cjs
+
+  sicherheit:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Bekannte Sicherheitslücken in Go und den Bibliotheken?
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
   bauen:
     if: github.event_name != 'push'
     needs: testen

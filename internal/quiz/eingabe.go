@@ -11,17 +11,18 @@ import (
 
 // FrageEingabe ist eine Frage, wie der Editor sie schickt und bekommt. Zahlen sind Text („3,5“).
 type FrageEingabe struct {
-	Typ       string   `json:"typ"`
-	Text      string   `json:"text"`
-	Bild      string   `json:"bild"`
-	Antworten []string `json:"antworten"`
-	Richtig   []int    `json:"richtig"`
-	Zahl      string   `json:"zahl"`
-	Toleranz  string   `json:"toleranz"` // leer: Die nächste Schätzung zählt
-	Einheit   string   `json:"einheit"`
-	Loesungen []string `json:"loesungen"`
-	Zeit      int      `json:"zeit"` // Sekunden, 0: wie beim Quiz, -1: ohne
-	Notizen   []string `json:"notizen"`
+	Typ        string   `json:"typ"`
+	Text       string   `json:"text"`
+	Bild       string   `json:"bild"`
+	Antworten  []string `json:"antworten"`
+	Richtig    []int    `json:"richtig"`
+	Zahl       string   `json:"zahl"`
+	Toleranz   string   `json:"toleranz"` // leer: Die nächste Schätzung zählt
+	Einheit    string   `json:"einheit"`
+	Loesungen  []string `json:"loesungen"`
+	Erklaerung string   `json:"erklaerung"`
+	Zeit       int      `json:"zeit"` // Sekunden, 0: wie beim Quiz, -1: ohne
+	Notizen    []string `json:"notizen"`
 
 	Links      []string `json:"links"`
 	Ton        string   `json:"ton"`
@@ -54,7 +55,7 @@ func NotizenSaeubern(notizen []string) []string {
 }
 
 func (e *FrageEingabe) Frage() (*Frage, error) {
-	f := &Frage{Typ: e.Typ, Text: Einzeilig(e.Text), Bild: e.Bild, Zeit: e.Zeit, Zuordnung: e.Zuordnung.Sauber(), Notizen: NotizenSaeubern(e.Notizen)}
+	f := &Frage{Typ: e.Typ, Text: Einzeilig(e.Text), Bild: e.Bild, Erklaerung: Einzeilig(e.Erklaerung), Zeit: e.Zeit, Zuordnung: e.Zuordnung.Sauber(), Notizen: NotizenSaeubern(e.Notizen)}
 	if f.Text == "" {
 		return nil, errors.New("Hier fehlt der Text der Frage")
 	}
@@ -131,7 +132,7 @@ func (e *FrageEingabe) Frage() (*Frage, error) {
 }
 
 func FrageEingabeAus(f Frage) FrageEingabe {
-	e := FrageEingabe{Typ: f.Typ, Text: f.Text, Bild: f.Bild, Zeit: f.Zeit, Antworten: f.Antworten, Richtig: f.Richtig,
+	e := FrageEingabe{Typ: f.Typ, Text: f.Text, Bild: f.Bild, Erklaerung: f.Erklaerung, Zeit: f.Zeit, Antworten: f.Antworten, Richtig: f.Richtig,
 		Einheit: f.Einheit, Loesungen: f.Loesungen, Notizen: f.Notizen, Zuordnung: f.Zuordnung,
 		Links: f.Links, Ton: f.Ton, TonGeraete: f.TonGeraete}
 	if f.Aufdecken != 0 {
@@ -179,7 +180,7 @@ func (e *FrageEingabe) ordnenAusEditor(f *Frage) error {
 // VonSchuelern lässt nur durch, was die Lehrkraft in Ruhe prüfen kann: kurze Texte, keine Bilder und Töne, keine Notizen.
 func (e FrageEingabe) VonSchuelern() (FrageEingabe, error) {
 	sauber := FrageEingabe{Typ: e.Typ, Text: NameSaeubern(e.Text), Richtig: e.Richtig,
-		Zahl: e.Zahl, Toleranz: e.Toleranz, Einheit: NameSaeubern(e.Einheit)}
+		Zahl: e.Zahl, Toleranz: e.Toleranz, Einheit: NameSaeubern(e.Einheit), Erklaerung: NameSaeubern(e.Erklaerung)}
 	for _, a := range e.Antworten {
 		sauber.Antworten = append(sauber.Antworten, NameSaeubern(a))
 	}
@@ -199,6 +200,8 @@ func (e FrageEingabe) VonSchuelern() (FrageEingabe, error) {
 	switch {
 	case zuLang(500, f.Text):
 		err = errors.New("Die Frage ist zu lang.")
+	case zuLang(300, f.Erklaerung):
+		err = errors.New("Die Erklärung ist zu lang.")
 	case zuLang(200, f.Antworten...), zuLang(200, f.Links...):
 		err = errors.New("Eine Antwort ist zu lang.")
 	case zuLang(MaxEingabe, f.Loesungen...):

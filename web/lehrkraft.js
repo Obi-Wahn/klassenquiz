@@ -111,6 +111,7 @@ function loeschknopf(q) {
     meldung = erfolg = "";
     try {
       await senden("/api/lehrkraft/loeschen", { datei: q.datei });
+      entwurfLoeschen(q.datei);
       erfolg = "✓ Gelöscht: „" + q.titel + "“";
     } catch (f) { meldung = f.message; }
     zeichnen();
@@ -149,6 +150,28 @@ async function uebernehmen(datei) {
   const inhalt = await antwort.json().catch(() => ({}));
   if (!antwort.ok) throw new Error(inhalt.fehler || "Die Datei ließ sich nicht importieren.");
   return inhalt.titel;
+}
+
+// Was im Editor liegen geblieben ist, zum Beispiel nach einem Absturz
+let verwerfen = "";
+function entwurfsliste(quizze) {
+  const alle = entwuerfe();
+  return alle.length > 0 && el("section", { class: "karte entwuerfe", "aria-label": "Entwürfe" },
+    el("h2", {}, "Noch nicht gespeichert"),
+    el("ul", { class: "liste" }, alle.map((e) => {
+      const name = e.quiz.titel || "Neues Quiz ohne Titel", sicher = verwerfen === e.schluessel;
+      const neu = !quizze.some((q) => q.datei === e.schluessel);
+      return el("li", {},
+        el("div", {}, el("div", { class: "quizname" }, name),
+          el("div", { class: "leise" }, "Entwurf von " + entwurfZeit(e.zeit) + (neu ? ", neues Quiz" : ", Änderungen an einem Quiz"))),
+        el("div", { class: "rechts" },
+          el("button", { type: "button", class: sicher ? "sicher" : "", onclick: () => {
+            verwerfen = sicher ? "" : e.schluessel;
+            if (sicher) entwurfLoeschen(e.schluessel);
+            zeichnen();
+          } }, sicher ? "Wirklich verwerfen?" : "Verwerfen"),
+          el("a", { class: "knopf haupt", href: "/lehrkraft/editor?" + new URLSearchParams(e.quiz.datei ? { datei: e.quiz.datei, entwurf: 1 } : { entwurf: e.schluessel }), "aria-label": name + " weiterschreiben" }, "Weiterschreiben")));
+    })));
 }
 
 function quizzeile(q) {
@@ -204,6 +227,7 @@ function bereit(a) {
           el("a", { class: "knopf", href: "/lehrkraft/editor?ansicht=text" + (neu && "&" + neu) }, "Als Text schreiben"),
           el("a", { class: "knopf haupt", href: "/lehrkraft/editor" + (neu && "?" + neu) }, "＋ Neues Quiz")),
         fehler(), meldung && zumBerichtigen && el("button", { onclick: berichtigen }, "Als Text öffnen und berichtigen"), erfolg && el("p", { class: "haken", role: "status" }, erfolg),
+        entwurfsliste(quizze),
         a.einreichen && el("p", { class: "leise" }, "Das Einreichen eigener Fragen ist offen."),
         a.fehler && el("p", { class: "fehler" }, a.fehler),
         !quizze.length && el("p", {}, "Im Ordner liegt noch kein Quiz."),
@@ -260,7 +284,7 @@ function spiel(a) {
         f && el("section", {},
           el("p", { class: "leise" }, "Frage " + (f.nr + 1) + " von " + f.von + (f.mehrere ? " · mehrere Antworten richtig" : "")),
           el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)),
-          loesungVorab(a), bildZurFrage(f), aufdeckknoepfe(a), tonZurFrage(f), antwortbereich(f, a.geantwortet),
+          loesungVorab(a), bildZurFrage(f), aufdeckknoepfe(a), tonZurFrage(f), antwortbereich(f, a.geantwortet), erklaerung(f),
           geloest(f) && el("p", {}, ergebnissatz(f, a.geantwortet, a.anzahl))),
         a.phase === "zwischenstand" && el("div", { class: "mit-uhr standkopf" }, el("h1", {}, "Zwischenstand"), weiterUhr(a, "Nächste Frage in")),
         a.pausiert && !ende && el("p", { class: "leise", role: "status" }, "Pausiert: Es geht nur von Hand weiter."),

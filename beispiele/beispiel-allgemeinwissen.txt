@@ -1,6 +1,7 @@
 # So sieht eine Quiz-Datei aus. Zeilen mit # sind Notizen und erscheinen nicht im Quiz.
 #   +  steht vor einer richtigen Antwort
 #   -  steht vor einer falschen Antwort (2 bis 6 Antworten je Frage)
+# „Erklärung:“ ist freiwillig und erscheint erst mit der Lösung.
 # Bei Wahr/Falsch steht unter der Frage nur die Lösung: Wahr oder Falsch.
 
 Titel: Beispiel: Allgemeinwissen
@@ -10,9 +11,11 @@ Frage: Wie heißt die Hauptstadt von Australien?
 - Melbourne
 + Canberra
 - Perth
+Erklärung: Sydney ist die größte Stadt, aber Parlament und Regierung sitzen in Canberra.
 
 Frage: Ein Tag auf der Venus dauert länger als ein Jahr auf der Venus.
 Wahr
+Erklärung: Die Venus dreht sich in 243 Tagen einmal um sich selbst, braucht für eine Runde um die Sonne aber nur 225.
 
 # Bei mehreren richtigen Antworten dürfen die Schüler mehrere auswählen.
 Frage: Welche dieser Zahlen sind Primzahlen?
@@ -23,6 +26,7 @@ Frage: Welche dieser Zahlen sind Primzahlen?
 
 Frage: Spinnen sind Insekten.
 Falsch
+Erklärung: Spinnen haben acht Beine, Insekten sechs.
 
 Frage: Welches Gas hat den größten Anteil an der Luft?
 - Sauerstoff
