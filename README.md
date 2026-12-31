@@ -145,6 +145,7 @@ Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Auf
 - **Fach und Klasse** lassen sich im Editor eintragen, mehrere Klassen mit Komma (`7a, 7b`). Die Quiz-Auswahl ist dann nach Fächern geordnet und lässt sich nach Fach und Klasse filtern.
 - **Kopieren** (unter **Mehr …**) legt eine Kopie an und öffnet sie im Editor, zum Beispiel für eine leichtere Fassung.
 - **Exportieren** (unter **Mehr …**) lädt ein Quiz samt Bildern und Tönen als eine Datei (`.klassenquiz`) herunter, zum Sichern oder für Kollegen.
+- **Löschen** (unter **Mehr …**) entfernt das ganze Quiz nach einer Rückfrage. Rückgängig machen lässt sich das nicht.
 - **Importieren** holt solche Dateien und einfache Textdateien in die Liste, auch mehrere auf einmal. Steckt in einer Textdatei ein Fehler, lässt sie sich gleich als Text öffnen und berichtigen.
 
 ### Als Text schreiben

@@ -97,6 +97,28 @@ async function kopieren(q) {
   } catch (f) { meldung = f.message; zeichnen(); }
 }
 
+// Der erste Klick fragt nach und lässt das Menü offen. Beim Schließen verfällt die Rückfrage.
+function loeschknopf(q) {
+  let gefragt = 0;
+  const knopf = el("button", { type: "button", onclick: async (e) => {
+    if (!gefragt) {
+      e.stopPropagation();
+      gefragt = Date.now();
+      knopf.textContent = "Wirklich löschen?";
+      return knopf.classList.add("warnt");
+    }
+    if (Date.now() - gefragt < 500) return e.stopPropagation(); // ein Doppelklick ist keine Bestätigung
+    meldung = erfolg = "";
+    try {
+      await senden("/api/lehrkraft/loeschen", { datei: q.datei });
+      erfolg = "✓ Gelöscht: „" + q.titel + "“";
+    } catch (f) { meldung = f.message; }
+    zeichnen();
+  } }, "Löschen");
+  const zurueck = () => { gefragt = 0; knopf.textContent = "Löschen"; knopf.classList.remove("warnt"); };
+  return { knopf, zurueck };
+}
+
 // Eine Textdatei mit einem Fehler lässt sich gleich im Editor berichtigen.
 let zumBerichtigen = "";
 function berichtigen() {
@@ -131,16 +153,18 @@ async function uebernehmen(datei) {
 
 function quizzeile(q) {
   const adresse = "datei=" + encodeURIComponent(q.datei);
+  const loeschen = loeschknopf(q);
   const mehr = [
     q.lesbar && el("button", { type: "button", onclick: () => kopieren(q) }, "Kopieren"),
     !q.fehler && el("a", { href: "/api/lehrkraft/weitergeben?" + adresse, download: "" }, "Exportieren"),
-    q.lesbar && el("a", { href: "/lehrkraft/editor?ansicht=text&" + adresse }, "Als Text öffnen")].filter(Boolean);
+    q.lesbar && el("a", { href: "/lehrkraft/editor?ansicht=text&" + adresse }, "Als Text öffnen"),
+    loeschen.knopf].filter(Boolean);
   return el("li", {},
     el("div", {}, el("div", { class: "quizname" }, q.titel),
       el("div", { class: q.fehler ? "fehler" : "leise" }, q.fehler ? q.datei + ": " + q.fehler
         : mehrzahl(q.fragen, "Frage", "Fragen") + (q.klasse ? " · Klasse " + q.klasse : ""))),
     el("div", { class: "rechts" },
-      mehr.length > 0 && el("details", { class: "mehr" }, el("summary", { "aria-label": "Mehr zu " + q.titel }, "Mehr …"), el("div", {}, mehr)),
+      el("details", { class: "mehr", ontoggle: (e) => e.target.open || loeschen.zurueck() }, el("summary", { "aria-label": "Mehr zu " + q.titel }, "Mehr …"), el("div", {}, mehr)),
       q.lesbar && el("a", { class: "knopf", href: "/lehrkraft/editor?" + adresse, "aria-label": q.titel + " bearbeiten" }, "Bearbeiten"),
       !q.fehler && el("button", { class: "haupt", "aria-label": q.titel + " starten", onclick: () => tun("start", { datei: q.datei }) }, "Starten")));
 }
