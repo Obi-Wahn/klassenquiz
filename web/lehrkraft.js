@@ -216,7 +216,7 @@ function bereit(a) {
   const neu = new URLSearchParams(Object.entries(filter).filter(([, w]) => w)).toString();
   const mitFilter = faecher.length + klassen.length > 0;
   zeigen(
-    leiste("Quizze", a.eingereicht, el("button", { class: "leistenknopf", onclick: () => tun("abmelden") }, "Abmelden")),
+    leiste("Quizze", a.eingereicht, kontoAnzeige(a.konto), el("button", { class: "leistenknopf", onclick: () => tun("abmelden") }, "Abmelden")),
     el("div", { class: "geteilt auswahlseite" + (mitFilter ? "" : " ohne-filter") },
       mitFilter && el("aside", { class: "seite", "aria-label": "Filtern" },
         filtergruppe("fach", "Fach", "Alle Fächer", faecher, (f) => quizze.filter((q) => !f || gleich(q.fach, f)).length),
@@ -276,7 +276,7 @@ function spiel(a) {
   } }, abbruch);
   zeigen(
     el("header", { class: "kopf" }, el("span", { class: "name" }, a.titel), !ende && el("span", {}, "Code ", el("strong", {}, a.code)),
-      el("span", { class: "schub" }), modusKnopf(), el("a", { href: "/beamer", target: "klassenquiz-beamer" }, "Beamer-Ansicht öffnen ↗")),
+      el("span", { class: "schub" }), modusKnopf(), kontoAnzeige(a.konto), el("a", { href: "/beamer", target: "klassenquiz-beamer" }, "Beamer-Ansicht öffnen ↗")),
     el("div", { class: "geteilt laufend" },
       el("section", { class: "haupt-teil steuerung" },
         f && fortschritt(f.nr, f.von),

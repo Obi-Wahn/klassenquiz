@@ -134,6 +134,9 @@ func TestZentraleLehrkraft(t *testing.T) {
 	if err := s.pin.Setzen("9999"); err != nil {      // neue PIN: bleibt angemeldet
 		t.Fatal(err)
 	}
+	if a, _ := lehrer.live("/api/lehrkraft/live", jede); a.Konto == nil || *a.Konto != (spiel.Konto{Name: "Frau M"}) {
+		t.Errorf("Angemeldetes Konto: %+v", a.Konto)
+	}
 	lehrer.soll(200, "/api/lehrkraft/start", startQuiz)
 	if gesperrt(s, func() string { return s.spiel.Klasse.ID }) != "" {
 		t.Error("Bei mehreren Klassen soll die Lehrkraft wählen")

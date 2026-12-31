@@ -192,7 +192,7 @@ function poolknoepfe(p) {
 
 (async () => {
   if (!(await laden())) return;
-  zeigen(leiste("Fragen der Klasse"),
+  zeigen(leiste("Fragen der Klasse", 0, kontoAnzeige(stand.konto)),
     el("h1", {}, "Fragen der Klasse"), oben, neueFragen, pruefliste, poolbereich,
     el("div", { class: "speicherleiste" }, status));
   zeichnen();

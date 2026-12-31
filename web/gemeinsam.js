@@ -38,6 +38,13 @@ function fortschritt(nr, von) {
 
 const lang = (text, ab) => (text.length > ab ? " lang" : "");
 
+// Wer aus der Schulapp-Zentrale angemeldet ist, steht in allen Apps gleich da: 👤 Name · Lehrkraft oder nur 👤 Admin
+function kontoAnzeige(konto) {
+  if (konto && konto.admin) return el("span", { class: "konto-wer", title: "Angemeldet als Admin" }, "👤 Admin");
+  if (!konto || !konto.name) return false;
+  return el("span", { class: "konto-wer", title: "Angemeldet als " + konto.name + ", Lehrkraft" }, "👤 ", el("span", { class: "konto-name" }, konto.name), " · Lehrkraft");
+}
+
 // Leiste der Lehrkraft. offene: so viele Fragen der Klasse sind zu prüfen
 function leiste(hier, offene, ...rechts) {
   const ziel = (name, adresse, mehr) => el("a", { href: adresse, class: hier === name ? "hier" : "", "aria-current": hier === name && "page" }, name, mehr);
