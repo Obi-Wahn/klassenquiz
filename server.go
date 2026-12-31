@@ -53,6 +53,7 @@ type Server struct {
 	verdeckteBilder verdeckteBilder
 	einreichung     einreichung // eingereichte Fragen der Klasse, siehe pool.go
 	einreichFehler  error
+	effekte         effekte // Schalter der Lehrkraft, siehe effekte.go
 }
 
 func neuerServer(quizOrdner string, pin *pinSpeicher, port int, adresse string) *Server {
@@ -61,6 +62,7 @@ func neuerServer(quizOrdner string, pin *pinSpeicher, port int, adresse string) 
 		sitzungen: map[string]lehrSitzung{}, kinder: map[string]*kindSitzung{}, verbraucht: map[string]int64{},
 		fehlversuch: map[string]*versuche{}}
 	s.einreichungLaden()
+	s.effekteLaden()
 	return s
 }
 
@@ -78,6 +80,7 @@ func (s *Server) routen() http.Handler {
 		"/web/stil.css": "stil.css", "/web/gemeinsam.js": "gemeinsam.js", "/web/schueler.js": "schueler.js",
 		"/web/fragearten.js": "fragearten.js", "/web/artenfelder.js": "artenfelder.js", "/web/fragearten.css": "fragearten.css",
 		"/web/lehrkraft.js": "lehrkraft.js", "/web/beamer.js": "beamer.js", "/web/editor.js": "editor.js", "/web/textansicht.js": "textansicht.js", "/web/rangliste.js": "rangliste.js", "/web/auswertung.js": "auswertung.js", "/web/ueben.js": "ueben.js", "/web/uhr.js": "uhr.js", "/web/modus.js": "modus.js",
+		"/web/effekte.js": "effekte.js", "/web/toene.js": "toene.js", "/web/effekte.css": "effekte.css",
 		"/web/schrift/lexend.woff2": "schrift/lexend.woff2", "/web/schrift/lexend-ext.woff2": "schrift/lexend-ext.woff2", "/web/symbol.svg": "symbol.svg",
 	} {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
@@ -109,6 +112,7 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/klasse", s.nurLehrkraft(s.klasseWaehlen))
 	mux.HandleFunc("POST /api/lehrkraft/weiter", s.nurLehrkraft(s.weiter))
 	mux.HandleFunc("POST /api/lehrkraft/uhr-stoppen", s.nurLehrkraft(s.uhrStoppen))
+	mux.HandleFunc("POST /api/lehrkraft/effekte", s.nurLehrkraft(s.effekteSetzen))
 	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
 	mux.HandleFunc("POST /api/lehrkraft/entfernen", s.nurLehrkraft(s.entfernen))
 	mux.HandleFunc("POST /api/lehrkraft/gelten", s.nurLehrkraft(s.gelten))
@@ -358,7 +362,9 @@ func (s *Server) schuelerLive(w http.ResponseWriter, r *http.Request) {
 		if s.spiel != nil {
 			if t := s.spiel.nachToken(token); t != nil {
 				bin(t)
-				return s.spiel.seite(t)
+				a := s.spiel.seite(t)
+				a.Effekte = s.effekte.Bilder
+				return a
 			}
 		}
 		a, t := s.vorDemBeitritt(token)
@@ -372,11 +378,12 @@ func (s *Server) beamerLive(w http.ResponseWriter, r *http.Request) {
 	s.live(w, r, func() ansicht {
 		if s.spiel == nil {
 			if e := s.einreichung; e.Offen {
-				return ansicht{Phase: "einreichen", Titel: e.Zuordnung.String(), Code: e.Code, Anzahl: len(e.Fragen), Adresse: basis + einreichSeite}
+				return ansicht{Phase: "einreichen", Titel: e.Zuordnung.String(), Code: e.Code, Anzahl: len(e.Fragen), Adresse: basis + einreichSeite, Toene: s.effekte.Toene}
 			}
-			return ansicht{Phase: "bereit"}
+			return ansicht{Phase: "bereit", Toene: s.effekte.Toene, Effekte: s.effekte.Bilder}
 		}
 		a := s.spiel.beamerAnsicht()
+		a.Toene, a.Effekte = s.effekte.Toene, s.effekte.Bilder
 		a.Adresse = basis + "/schueler"
 		return a
 	})
@@ -399,6 +406,7 @@ func (s *Server) lehrkraftLive(w http.ResponseWriter, r *http.Request) {
 			return a
 		}
 		a := s.spiel.lehrkraftAnsicht()
+		a.Toene, a.Effekte = s.effekte.Toene, s.effekte.Bilder
 		a.Adresse = basis + "/schueler"
 		a.Klassen, a.KlasseID = s.sitzungen[keks(r, keksLehrkraft)].klassen, s.spiel.klasse.ID
 		return a

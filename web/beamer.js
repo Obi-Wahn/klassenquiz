@@ -1,5 +1,7 @@
 "use strict";
-verbinden("/api/beamer/live", (a) => {
+verbinden("/api/beamer/live", (a) => regie(a, zeichnen));
+
+function zeichnen(a) {
   if (a.phase === "bereit") {
     return zeigen(kopf(a, "Klassenquiz"), el("section", { class: "mitte" }, el("h1", {}, "Gleich geht es los"),
       el("p", {}, "Es ist noch kein Quiz gestartet.")));
@@ -15,7 +17,7 @@ verbinden("/api/beamer/live", (a) => {
     return zeigen(kopf(a, a.titel), el("h1", {}, "Zwischenstand"), staende(liste),
       a.anzahl > liste.length && el("p", { class: "fuss leise" }, "Deinen Platz siehst du auf deinem Gerät."));
   }
-  if (a.phase === "siegerehrung") return zeigen(kopf(a, a.titel), el("h1", { class: "zentriert" }, "Siegerehrung"), podest(a.podest));
+  if (a.phase === "siegerehrung") return zeigen(kopf(a, a.titel), el("h1", { class: "zentriert" }, "Siegerehrung"), podest(a.podest, a.gesucht));
   if (a.phase === "ende") {
     return zeigen(kopf(a, a.titel), el("h1", { class: "zentriert" }, a.podest ? "Herzlichen Glückwunsch!" : "Geschafft!"),
       tabelle(a.rangliste));
@@ -34,14 +36,14 @@ verbinden("/api/beamer/live", (a) => {
       f.bild ? el("div", { class: "mit-bild" }, bildZurFrage(f), antwortbereich(f, a.geantwortet)) : antwortbereich(f, a.geantwortet)),
     el("div", { class: "fuss stimmen" }, el("span", {}, ergebnissatz(f, a.geantwortet, a.anzahl)),
       !geloest(f) && el("span", { class: "spur", "aria-hidden": "true" }, anteil)));
-});
+}
 
 const ohneHttp = (adresse) => adresse.replace(/^http:\/\//, "");
 
 function kopf(a, links, mitmachen) {
   return el("header", { class: "kopf" }, el("strong", {}, links), el("span", { class: "schub" }),
     mitmachen && el("span", {}, "Mitmachen: ", el("strong", {}, ohneHttp(a.adresse)), " · Code ", el("strong", {}, a.code)),
-    modusKnopf());
+    toene.freigabe(), modusKnopf());
 }
 
 function einladung(a, qr, ...rechts) {
@@ -52,7 +54,7 @@ function einladung(a, qr, ...rechts) {
       // Eine lange Adresse bricht nur nach einem Schrägstrich um
       el("p", { class: "adresse" }, ohneHttp(a.adresse).split(/(?<=\/)/).flatMap((teil) => [teil, el("wbr")])),
       el("p", {}, "Code ", el("strong", { class: "code" }, a.code))),
-    el("section", { class: "dabei" }, rechts, modusKnopf()));
+    el("section", { class: "dabei" }, rechts, toene.freigabe(), modusKnopf()));
 }
 
 function warten(a) {

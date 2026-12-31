@@ -6,7 +6,26 @@ let ohneBild = "";     // letzte Ansicht ohne den Stand beim Aufdecken
 let entwurf = "";      // getippte, noch nicht abgeschickte Antwort
 
 let live, anmeldefehler = "";
-ausDerZentrale().then((f) => { anmeldefehler = f; live = verbinden("/api/schueler/live", ansichtNeu); });
+ausDerZentrale().then((f) => { anmeldefehler = f; live = verbinden("/api/schueler/live", empfangen); });
+
+// Die Lösung kommt hier so spät wie auf dem Beamer, sonst wäre die Spannung vorne weg.
+function empfangen(a) {
+  const v = ansicht;
+  const kennung = [a.phase, a.frage && a.frage.nr].join();
+  if (nochGespannt(kennung, a)) return;
+  const mit = a.effekte && !a.ueben && v && !v.ueben;
+  if (mit && a.phase === "aufloesung" && v.phase === "frage" && v.frage.nr === a.frage.nr) {
+    spannen(kennung, a, LOESUNG_NACH, (neu) => {
+      szeneSpielen("loesung", 1000);
+      ansichtNeu(neu);
+      if (neu.warRichtig) konfetti(60, [[0.5, 0.35, 0]]);
+    });
+    ansicht = { ...a, phase: "spannung" };
+    return zeichnen();
+  }
+  ansichtNeu(a);
+  if (mit && a.phase === "ende" && v.phase === "siegerehrung" && a.ich && a.ich.punkte && a.ich.platz <= 3) konfetti(120, [[0, 0.9, 1], [1, 0.9, -1]]);
+}
 
 function ansichtNeu(a) {
   // Neue Frage: alte Auswahl vergessen
@@ -40,6 +59,9 @@ function zeichnen(fehler) {
         a.tempoMax && el("p", { class: "leise" }, tempoHinweis(a)),
         a.zentrale && werAnders(a)));
     case "frage": return frage(a, fehler);
+    case "spannung":
+      return zeigen(kopf(a), el("section", { class: "mitte" },
+        el("h1", {}, "Und richtig ist …"), el("p", {}, "Schau nach vorne!")));
     case "aufloesung": return aufloesung(a, fehler);
     case "uebungsende": return uebungsende(a, fehler);
     case "zwischenstand":

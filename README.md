@@ -9,6 +9,7 @@
 - **Zeitlimit** je Frage mit Countdown, dazu **Tempo-Punkte** für schnelle richtige Antworten
 - **Fragen der Klasse:** Kinder reichen eigene Fragen ein, die Lehrkraft prüft sie und sammelt sie im **Fragenpool**
 - **Zwischenstand** nach jeder Frage, am Ende **Siegerehrung** und Tabelle
+- **Töne und Effekte** auf dem Beamer: Trommelwirbel vor der Lösung, Fanfare und Konfetti für die Sieger, beides abschaltbar
 - **Üben nach dem Quiz:** Jedes Kind geht die Fragen in seinem Tempo noch einmal durch
 - **Auswertung** für die Lehrkraft: Welche Fragen fielen schwer? Auf Wunsch als Datei ohne Namen
 - **Heller und dunkler Modus** auf allen Seiten, der Beamer lässt sich eigens umstellen
@@ -84,6 +85,12 @@ PIN, QR-Code und Code vom Beamer gelten weiter, zum Beispiel für Gäste. Namen 
 Beim Zwischenstand zeigt der Beamer die ersten fünf, jedes Kind sieht seinen eigenen Platz auf seinem Gerät. Die Tabelle am Ende zeigt alle Namen.
 
 <img src="docs/bilder/zwischenstand.png" width="70%" alt="Zwischenstand auf dem Beamer: die ersten fünf mit Platz, Spitzname und Punkten, darunter der Hinweis „Deinen Platz siehst du auf deinem Gerät.“">
+
+**Töne und Effekte:** Vor jeder Frage erscheint auf dem Beamer groß ihre Nummer. Nach **Auflösen** kommt knapp zwei Sekunden Trommelwirbel, dann die Lösung, auf den Geräten der Kinder zur selben Zeit. Bei der Siegerehrung folgen auf den Trommelwirbel Fanfare und Konfetti. Die Seite der Lehrkraft zeigt alles sofort.
+
+- Töne kommen nur aus dem Gerät mit der Beamer-Ansicht. Viele Browser sperren sie, bis dort einmal jemand klickt. Dann steht auf dem Beamer **Töne einschalten**.
+- Unter **Effekte** auf der Seite der Lehrkraft lassen sich **Töne** und **Bildeffekte** einzeln abschalten, auch mitten im Quiz. Ohne Bildeffekte erscheint die Lösung ohne Pause. Die Wahl gilt für alle Quizze und bleibt nach einem Neustart.
+- Geräte, auf denen „Bewegung reduzieren“ eingestellt ist, zeigen weder Konfetti noch Übergänge.
 
 **Auswertung:** Neben der Tabelle sieht die Lehrkraft auf ihrer Seite, welche Fragen schwer waren, die schwerste zuerst, mit dem Anteil richtiger Antworten und dem häufigsten Fehler. Falsche Antworten stehen dort erst, wenn mindestens zwei sie gegeben haben. Bei Schätzfragen, bei denen der nächste Tipp gewinnt, steht statt des Anteils die mittlere Schätzung.
 

@@ -247,7 +247,15 @@ function spiel(a) {
         el("div", { class: "aktionen fest" }, beenden,
           f && f.ende && el("button", { onclick: () => tun("uhr-stoppen", { stand: a.stand }) }, "Uhr stoppen"),
           naechster && el("button", { class: "haupt", onclick: () => tun("weiter", { stand: a.stand }) }, naechster))),
-      el("aside", { class: "seite" }, ende ? [el("h2", {}, "Tabelle"), tabelle(a.rangliste, a.fragen)] : teilnehmerliste(a))));
+      el("aside", { class: "seite" }, ende ? [el("h2", {}, "Tabelle"), tabelle(a.rangliste, a.fragen)] : teilnehmerliste(a), !ende && effektschalter(a))));
+}
+
+function effektschalter(a) {
+  const knopf = (feld, an, text) => el("button", { type: "button", class: "klein", "aria-pressed": String(Boolean(an)),
+    onclick: () => tun("effekte", { [feld]: !an }) }, text + (an ? " an" : " aus"));
+  return el("div", { class: "effektschalter" }, el("h2", {}, "Effekte"),
+    el("div", { class: "aktionen" }, knopf("toene", a.toene, "Töne"), knopf("bilder", a.effekte, "Bildeffekte")),
+    el("p", { class: "leise" }, "Die Töne kommen aus dem Gerät mit der Beamer-Ansicht. Steht dort „Töne einschalten“, einmal darauf klicken."));
 }
 
 // Klassen des Kontos aus der Schulapp-Zentrale. Die gewählte kommt ohne Code herein.
