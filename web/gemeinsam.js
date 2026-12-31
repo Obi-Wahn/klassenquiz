@@ -159,16 +159,19 @@ function ergebnissatz(f, geantwortet, anzahl) {
 // Antworten als Balken mit Lösung (Beamer und Lehrkraft)
 function verteilung(frage, anzahl) {
   const laengste = frage.antworten.reduce((a, b) => (a.length > b.length ? a : b), "");
-  return el("ol", { class: "antworten n" + frage.antworten.length + lang(laengste, 45) }, nacheinander(frage.antworten.map((text, i) => {
+  const lange = lang(laengste, 45);
+  return el("ol", { class: "antworten n" + frage.antworten.length + lange }, nacheinander(frage.antworten.map((text, i) => {
     const offen = !frage.richtig;
     const richtig = !offen && frage.richtig.includes(i);
     const n = frage.verteilung ? frage.verteilung[i] : 0;
+    const haken = richtig && el("span", { class: "haken" }, "✓ richtig");
     const balken = el("span", { class: "balken" });
     balken.style.width = (offen || !anzahl ? 0 : (100 * n) / anzahl) + "%";
     return el("li", { class: "antwort farbe" + i + (offen ? "" : richtig ? " richtig" : " falsch") },
       balken,
       el("span", { class: "marke" }, buchstabe(i)),
-      el("span", { class: "text" }, text),
-      !offen && el("span", { class: "ergebnis" }, richtig && el("span", { class: "haken" }, "✓ richtig"), " " + n));
+      // Lange Antworten brauchen die Breite, da steht der Haken darunter
+      el("span", { class: "text" }, text, lange && haken && el("span", { class: "darunter" }, haken)),
+      !offen && el("span", { class: "ergebnis" }, !lange && haken, " " + n));
   })));
 }

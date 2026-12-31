@@ -196,8 +196,8 @@ function frage(a, fehler) {
       auswahl = auswahl.includes(i) ? auswahl.filter((x) => x !== i) : auswahl.concat(i);
       zeichnen();
     },
-  }, el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text),
-    gesendet.includes(i) && gewaehlt.includes(i) && el("span", { class: "ergebnis klein" }, "✓ gewählt")));
+  }, el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text,
+    gesendet.includes(i) && gewaehlt.includes(i) && el("span", { class: "darunter" }, "✓ gewählt"))));
   let status = mehrere ? "Hier sind mehrere Antworten richtig." : "Tippe auf deine Antwort.";
   if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern." + letzteZaehlt(a);
   zeigen(kopf(a),
@@ -251,8 +251,9 @@ function aufloesung(a, fehler) {
     : el("ol", { class: "antworten n" + f.antworten.length }, f.antworten.map((text, i) => {
       const richtig = f.richtig.includes(i);
       return el("li", { class: "antwort farbe" + i + (richtig ? " richtig" : " falsch") },
-        el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text),
-        el("span", { class: "ergebnis" }, richtig && el("span", { class: "haken" }, "✓ richtig"), meine.includes(i) && " deine\u00a0Antwort"));
+        el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text,
+          (richtig || meine.includes(i)) && el("span", { class: "darunter" }, richtig && el("span", { class: "haken" }, "✓ richtig"),
+            richtig && meine.includes(i) && " · ", meine.includes(i) && "deine Antwort")));
     })),
     uebenWeiter(a, fehler)));
 }
