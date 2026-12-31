@@ -50,6 +50,7 @@ type Server struct {
 	fehlversuch map[string]*versuche    // je IP-Adresse
 
 	aufdeckWecker   *time.Timer // Bild aufdecken: nächstes Teil
+	autoWecker      *time.Timer // von selbst weiter, siehe automatik.go
 	verdeckteBilder verdeckteBilder
 	einreichung     einreichung // eingereichte Fragen der Klasse, siehe pool.go
 	einreichFehler  error
@@ -112,6 +113,7 @@ func (s *Server) routen() http.Handler {
 	mux.HandleFunc("POST /api/lehrkraft/klasse", s.nurLehrkraft(s.klasseWaehlen))
 	mux.HandleFunc("POST /api/lehrkraft/weiter", s.nurLehrkraft(s.weiter))
 	mux.HandleFunc("POST /api/lehrkraft/uhr-stoppen", s.nurLehrkraft(s.uhrStoppen))
+	mux.HandleFunc("POST /api/lehrkraft/pausieren", s.nurLehrkraft(s.automatikPausieren))
 	mux.HandleFunc("POST /api/lehrkraft/effekte", s.nurLehrkraft(s.effekteSetzen))
 	mux.HandleFunc("POST /api/lehrkraft/beenden", s.nurLehrkraft(s.beenden))
 	mux.HandleFunc("POST /api/lehrkraft/entfernen", s.nurLehrkraft(s.entfernen))
@@ -274,6 +276,7 @@ func (s *Server) qrCode(w http.ResponseWriter, r *http.Request) {
 
 // melden weckt alle Live-Verbindungen. Nur mit gehaltener Sperre aufrufen.
 func (s *Server) melden() {
+	s.automatikPlanen()
 	for h := range s.hoerer {
 		select {
 		case h <- struct{}{}:
@@ -346,6 +349,7 @@ func (s *Server) schuelerLive(w http.ResponseWriter, r *http.Request) {
 		}
 		if ich != nil {
 			ich.verbunden--
+			ich.getrennt = time.Now()
 		}
 		if t != nil {
 			t.verbunden++
@@ -408,6 +412,8 @@ func (s *Server) lehrkraftLive(w http.ResponseWriter, r *http.Request) {
 		a := s.spiel.lehrkraftAnsicht()
 		a.Toene, a.Effekte = s.effekte.Toene, s.effekte.Bilder
 		a.Adresse = basis + "/schueler"
+		a.Pausiert = s.spiel.automatik.pausiert
+		a.AutoAufloesen, a.AutoWeiter = s.effekte.Aufloesen, s.effekte.Weiter
 		a.Klassen, a.KlasseID = s.sitzungen[keks(r, keksLehrkraft)].klassen, s.spiel.klasse.ID
 		return a
 	})
@@ -619,12 +625,17 @@ func (s *Server) weiter(w http.ResponseWriter, r *http.Request) {
 	}
 	// Mit dem Stand überspringt ein Doppelklick keine Frage
 	if s.spiel != nil && ein.Stand == s.spiel.stand() {
-		s.spiel.weiter()
-		s.aufdeckenPlanen()
-		s.weckerStellen()
-		s.melden()
+		s.weiterschalten()
 	}
 	antworten(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// weiterschalten geht einen Schritt vor, von Hand oder von selbst. Braucht die gehaltene Sperre.
+func (s *Server) weiterschalten() {
+	s.spiel.weiter()
+	s.aufdeckenPlanen()
+	s.weckerStellen()
+	s.melden()
 }
 
 func (s *Server) beenden(w http.ResponseWriter, r *http.Request) {

@@ -14,7 +14,7 @@ function zeichnen(a) {
   }
   if (a.phase === "zwischenstand") {
     const liste = a.rangliste || [];
-    return zeigen(kopf(a, a.titel), el("h1", {}, "Zwischenstand"), staende(liste),
+    return zeigen(kopf(a, a.titel), el("div", { class: "mit-uhr standkopf" }, el("h1", {}, "Zwischenstand"), weiterUhr(a, "Nächste Frage in")), staende(liste),
       a.anzahl > liste.length && el("p", { class: "fuss leise" }, "Deinen Platz siehst du auf deinem Gerät."));
   }
   if (a.phase === "siegerehrung") return zeigen(kopf(a, a.titel), el("h1", { class: "zentriert" }, "Siegerehrung"), podest(a.podest, a.gesucht));
@@ -34,7 +34,7 @@ function zeichnen(a) {
       zumOrdnen(f) && !geloest(f) && el("p", { class: "leise" }, aufgabe(f)),
       tonZurFrage(f),
       f.bild ? el("div", { class: "mit-bild" }, bildZurFrage(f), antwortbereich(f, a.geantwortet)) : antwortbereich(f, a.geantwortet)),
-    el("div", { class: "fuss stimmen" }, el("span", {}, ergebnissatz(f, a.geantwortet, a.anzahl)),
+    el("div", { class: "fuss stimmen" }, el("span", {}, a.weiterUm ? "Alle haben geantwortet, gleich kommt die Lösung." : ergebnissatz(f, a.geantwortet, a.anzahl)),
       !geloest(f) && el("span", { class: "spur", "aria-hidden": "true" }, anteil)));
 }
 

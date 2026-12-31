@@ -16,6 +16,15 @@ function uhr(f) {
   return feld;
 }
 
+// Zwischenstand: So lange dauert es, bis es von selbst weitergeht
+function weiterUhr(a, text) {
+  const feld = uhr({ beginn: a.weiterAb, ende: a.weiterUm });
+  if (!feld) return null;
+  feld.classList.add("ruhig");
+  feld.setAttribute("aria-label", text + " Sekunden");
+  return el("div", { class: "weiteruhr" }, el("span", {}, text), feld);
+}
+
 function uhrZeichnen() {
   if (!laufendeUhr) return;
   const { feld, beginn, ende } = laufendeUhr;

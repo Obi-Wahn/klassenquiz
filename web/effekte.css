@@ -51,6 +51,9 @@
 .dabei .tonfreigabe:not([hidden]) + .leistenknopf { margin-top: .5rem; }
 
 /* Schalter bei der Lehrkraft */
+.wartezeit { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+.wartezeit p { width: 100%; margin: 0; }
+.wartezeit button { padding: .3rem .8rem; }
 .effektschalter button[aria-pressed=true] { background: var(--auswahl); border-color: var(--auswahl); }
 
 @media (prefers-reduced-motion: reduce) {
