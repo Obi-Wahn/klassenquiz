@@ -87,6 +87,7 @@ type Ansicht struct {
 	Vorab          string             `json:"vorab,omitempty"`       // Lösung schon während der Frage
 	Klassen        []Klasse           `json:"klassen,omitempty"`     // des Kontos in der Zentrale
 	KlasseID       string             `json:"klasseID,omitempty"`    // davon gewählt
+	Konto          *Konto             `json:"konto,omitempty"`       // angemeldet aus der Zentrale
 	Rueckkehr      []ansichtRueckkehr `json:"rueckkehr,omitempty"`   // möchten wieder herein
 	// nur Schüler
 	Weg        string        `json:"weg,omitempty"`      // noch nicht dabei: rueckkehr, aus der Zentrale auch warten, name oder code

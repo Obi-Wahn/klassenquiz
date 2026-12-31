@@ -11,6 +11,12 @@ type Klasse struct {
 	Name string `json:"name"`
 }
 
+// Konto ist die Lehrkraft, die aus der Schulapp-Zentrale kommt.
+type Konto struct {
+	Name  string `json:"name"`
+	Admin bool   `json:"admin,omitempty"`
+}
+
 // KindBeitreten nimmt ein Kind mit dem Namen aus der Kinderliste auf.
 func (s *Spiel) KindBeitreten(id, kindName, token string) (*Teilnehmer, error) {
 	name := kindName

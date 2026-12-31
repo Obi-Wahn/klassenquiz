@@ -59,6 +59,7 @@ type lehrSitzung struct {
 	pinKennung string
 	bis        time.Time
 	klassen    []spiel.Klasse // nur aus der Zentrale
+	konto      *spiel.Konto   // nur aus der Zentrale
 }
 
 // kindSitzung ist ein Gerät, das über die Zentrale kam. Ihr Token ist auch das des Teilnehmers.
@@ -118,7 +119,7 @@ func (s *Server) zentraleAnmelden(w http.ResponseWriter, r *http.Request) {
 	token := zufall.Text()
 	switch {
 	case z.Rolle == "lehrkraft" || z.Rolle == "admin":
-		s.sitzungen[token] = lehrSitzung{bis: bis, klassen: z.Klassen}
+		s.sitzungen[token] = lehrSitzung{bis: bis, klassen: z.Klassen, konto: &spiel.Konto{Name: strings.TrimSpace(z.Name), Admin: z.Rolle == "admin"}}
 		keksSetzen(w, keksLehrkraft, token)
 	case len(z.Klassen) == 1 && (z.Rolle == "klasse" || z.Rolle == "kind" && z.ID != "" && quiz.NameSaeubern(z.Name) != ""):
 		k := &kindSitzung{klasse: z.Klassen[0], bis: bis}

@@ -199,7 +199,8 @@ func (s *Server) fragenLaden(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	antworten(w, http.StatusOK, map[string]any{"offen": e.Offen, "code": e.Code, "fach": e.Fach, "klasse": e.Klasse, "thema": e.Thema,
-		"adresse": s.adresse(r, einreichSeite), "eingereicht": liste, "pool": pool, "fehler": fehler})
+		"adresse": s.adresse(r, einreichSeite), "eingereicht": liste, "pool": pool, "fehler": fehler,
+		"konto": s.sitzungen[keks(r, keksLehrkraft)].konto})
 }
 
 // einreichenSchalten öffnet oder schließt das Einreichen. Jedes Öffnen hat einen neuen Code.

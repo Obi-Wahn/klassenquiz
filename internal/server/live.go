@@ -142,7 +142,8 @@ func (s *Server) lehrkraftLive(w http.ResponseWriter, r *http.Request) {
 		}
 		if s.spiel == nil {
 			a := spiel.Ansicht{Phase: "bereit", Ordner: s.quizOrdner,
-				Eingereicht: len(s.einreichung.Fragen), Einreichen: s.einreichung.Offen}
+				Eingereicht: len(s.einreichung.Fragen), Einreichen: s.einreichung.Offen,
+				Konto: s.sitzungen[keks(r, keksLehrkraft)].konto}
 			liste, err := quiz.Liste(s.quizOrdner)
 			if err != nil {
 				a.Fehler = "Der Ordner mit den Quizzen ist nicht lesbar: " + err.Error()
@@ -155,7 +156,8 @@ func (s *Server) lehrkraftLive(w http.ResponseWriter, r *http.Request) {
 		a.Adresse = s.adresse(r, "/schueler")
 		a.Pausiert = s.spiel.Automatik.Pausiert
 		a.AutoAufloesen, a.AutoWeiter = s.effekte.Aufloesen, s.effekte.Weiter
-		a.Klassen, a.KlasseID = s.sitzungen[keks(r, keksLehrkraft)].klassen, s.spiel.Klasse.ID
+		l := s.sitzungen[keks(r, keksLehrkraft)]
+		a.Klassen, a.KlasseID, a.Konto = l.klassen, s.spiel.Klasse.ID, l.konto
 		return a
 	})
 }
