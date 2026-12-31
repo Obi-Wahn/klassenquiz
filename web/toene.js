@@ -6,10 +6,24 @@ function klangwerk(ctx) {
   const summe = ctx.createDynamicsCompressor(); // fängt Spitzen ab, wenn viel gleichzeitig klingt
   const laut = ctx.createGain();
   laut.gain.value = 0.75;
-  laut.connect(summe).connect(ctx.destination);
+  // Höhen etwas zurück, Tiefen etwas vor: klingt wärmer
+  const tiefen = ctx.createBiquadFilter(), hoehen = ctx.createBiquadFilter();
+  tiefen.type = "lowshelf"; tiefen.frequency.value = 280; tiefen.gain.value = 4;
+  hoehen.type = "highshelf"; hoehen.frequency.value = 3000; hoehen.gain.value = -7;
+  laut.connect(tiefen).connect(hoehen).connect(summe).connect(ctx.destination);
   const rauschen = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const werte = rauschen.getChannelData(0);
   for (let i = 0; i < werte.length; i++) werte[i] = Math.random() * 2 - 1;
+  // Nachhall wie in einem kleinen Saal: ausklingendes Rauschen
+  const saal = ctx.createBuffer(2, Math.round(ctx.sampleRate * 1.4), ctx.sampleRate);
+  for (let k = 0; k < 2; k++) {
+    const d = saal.getChannelData(k);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+  }
+  const hall = ctx.createConvolver(), hallAnteil = ctx.createGain();
+  hall.buffer = saal;
+  hallAnteil.gain.value = 0.3;
+  hall.connect(hallAnteil).connect(laut);
   let spur = null; // alles, was zum laufenden Klang gehört
 
   function huelle(start, dauer, staerke, anstieg) {
@@ -20,21 +34,28 @@ function klangwerk(ctx) {
     g.connect(spur);
     return g;
   }
-  function note(hoehe, start, dauer, staerke, welle = "triangle") {
+  function schwingen(hoehe, start, dauer, staerke, welle, verstimmt = 0) {
     const o = ctx.createOscillator();
     o.type = welle;
     o.frequency.value = 440 * 2 ** ((hoehe - 69) / 12); // 60 = c'
-    o.connect(huelle(start, dauer, staerke, 0.008));
+    o.detune.value = verstimmt;
+    o.connect(huelle(start, dauer, staerke, 0.012));
     o.start(start);
     o.stop(start + dauer);
+  }
+  // Zwei leicht verstimmte Stimmen und eine Oktave darunter, das macht den Ton voll
+  function note(hoehe, start, dauer, staerke) {
+    schwingen(hoehe, start, dauer, staerke * 0.6, "triangle", -5);
+    schwingen(hoehe, start, dauer, staerke * 0.6, "triangle", 5);
+    schwingen(hoehe - 12, start, dauer * 1.2, staerke * 0.6, "sine");
   }
   // Blechbläser: zwei leicht verstimmte Sägezähne, der Filter öffnet sich beim Anblasen
   function blech(hoehe, start, dauer, staerke) {
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(500, start);
-    filter.frequency.linearRampToValueAtTime(2600, start + 0.06);
-    filter.frequency.linearRampToValueAtTime(1300, start + dauer);
+    filter.frequency.setValueAtTime(350, start);
+    filter.frequency.linearRampToValueAtTime(1900, start + 0.06);
+    filter.frequency.linearRampToValueAtTime(900, start + dauer);
     filter.connect(huelle(start, dauer, staerke, 0.03));
     for (const verstimmt of [-6, 6]) {
       const o = ctx.createOscillator();
@@ -58,52 +79,51 @@ function klangwerk(ctx) {
     q.start(start, Math.random() * 0.5);
     q.stop(start + dauer);
   }
-  const becken = (start, dauer, staerke) => zischen(start, dauer, staerke, "highpass", 5000, 7000);
+  const becken = (start, dauer, staerke) => zischen(start, dauer, staerke, "highpass", 3000, 4500);
 
   const klaenge = {
     // Neue Frage: ein Wischen, dann drei Töne aufwärts
     frage(t) {
-      zischen(t, 0.5, 0.35, "bandpass", 300, 3500, 0.3);
-      [67, 72, 76].forEach((h, i) => note(h, t + 0.35 + i * 0.1, 0.6, 0.35));
+      zischen(t, 0.5, 0.3, "bandpass", 180, 1600, 0.3);
+      [55, 60, 64].forEach((h, i) => note(h, t + 0.35 + i * 0.1, 0.9, 0.4));
     },
-    // Trommelwirbel, der lauter wird
+    // Trommelwirbel, der lauter wird, darunter Paukenschläge
     trommel(t, sekunden) {
       const schlaege = Math.round(sekunden * 20);
       for (let i = 0; i < schlaege; i++) {
         const wann = t + i / 20, staerke = 0.12 + 0.4 * (i / schlaege) ** 2;
-        zischen(wann, 0.09, staerke, "bandpass", 1800, 900);
-        note(i % 2 ? 45 : 43, wann, 0.1, staerke * 0.8, "sine");
+        zischen(wann, 0.09, staerke * 0.8, "bandpass", 1000, 500);
+        schwingen(i % 2 ? 50 : 48, wann, 0.14, staerke, "triangle");
       }
     },
     loesung(t) {
-      becken(t, 1.2, 0.2);
-      [72, 76, 79, 84].forEach((h, i) => note(h, t + i * 0.07, 1.3, 0.3));
-      note(48, t, 1, 0.3);
+      becken(t, 1.2, 0.14);
+      [48, 55, 60, 64, 67].forEach((h, i) => note(h, t + i * 0.06, 1.6, 0.26));
     },
     // Zwischenstand: je Platz ein Ton, von unten nach oben
     stand(t, plaetze) {
-      const leiter = [72, 74, 76, 79, 81, 84].slice(-Math.max(1, plaetze));
-      leiter.forEach((h, i) => { note(h, t + i * 0.16, 0.5, 0.3); zischen(t + i * 0.16, 0.05, 0.12, "highpass", 3000, 5000); });
+      const leiter = [55, 57, 60, 62, 64, 67].slice(-Math.max(1, plaetze));
+      leiter.forEach((h, i) => { note(h, t + i * 0.16, 0.7, 0.36); zischen(t + i * 0.16, 0.06, 0.12, "bandpass", 900, 500); });
     },
     platz3(t) {
-      becken(t, 1, 0.2);
-      [[67, 0], [67, 0.16], [72, 0.32]].forEach(([h, d]) => blech(h, t + d, d === 0.32 ? 0.9 : 0.18, 0.22));
-      blech(64, t + 0.32, 0.9, 0.15);
+      becken(t, 1, 0.14);
+      [[55, 0], [55, 0.16], [60, 0.32]].forEach(([h, d]) => blech(h, t + d, d === 0.32 ? 1.1 : 0.2, 0.26));
+      [48, 52].forEach((h) => blech(h, t + 0.32, 1.1, 0.17));
     },
     platz2(t) {
-      becken(t, 1.2, 0.22);
-      [[67, 0], [72, 0.16], [76, 0.32]].forEach(([h, d]) => blech(h, t + d, d === 0.32 ? 1.1 : 0.18, 0.22));
-      [67, 72].forEach((h) => blech(h, t + 0.32, 1.1, 0.14));
+      becken(t, 1.2, 0.15);
+      [[55, 0], [60, 0.16], [64, 0.32]].forEach(([h, d]) => blech(h, t + d, d === 0.32 ? 1.3 : 0.2, 0.26));
+      [48, 55, 60].forEach((h) => blech(h, t + 0.32, 1.3, 0.14));
     },
     // Die große Fanfare
     platz1(t) {
-      becken(t, 1.4, 0.25);
-      [[67, 0, 0.13], [67, 0.15, 0.13], [67, 0.3, 0.13], [72, 0.45, 0.42], [67, 0.9, 0.2], [72, 1.12, 0.2], [76, 1.34, 0.2]]
-        .forEach(([h, d, l]) => { blech(h, t + d, l + 0.08, 0.22); blech(h - 12, t + d, l + 0.08, 0.12); });
-      becken(t + 1.6, 2.6, 0.32);
-      [60, 67, 72, 76, 79].forEach((h) => blech(h, t + 1.6, 2.2, 0.13));
-      [84, 88, 91, 96, 91, 96].forEach((h, i) => note(h, t + 1.75 + i * 0.12, 0.8, 0.12));
-      note(36, t + 1.6, 1.8, 0.4, "sine");
+      becken(t, 1.4, 0.16);
+      [[55, 0, 0.13], [55, 0.15, 0.13], [55, 0.3, 0.13], [60, 0.45, 0.42], [55, 0.9, 0.2], [60, 1.12, 0.2], [64, 1.34, 0.2]]
+        .forEach(([h, d, l]) => { blech(h, t + d, l + 0.1, 0.24); blech(h - 12, t + d, l + 0.1, 0.16); });
+      becken(t + 1.6, 2.4, 0.2);
+      [43, 48, 55, 60, 64, 67].forEach((h) => blech(h, t + 1.6, 2.4, 0.13));
+      [60, 64, 67, 72, 67, 72].forEach((h, i) => note(h, t + 1.75 + i * 0.12, 0.9, 0.12));
+      schwingen(36, t + 1.6, 1.8, 0.45, "triangle");
     },
   };
 
@@ -118,6 +138,7 @@ function klangwerk(ctx) {
       still();
       spur = ctx.createGain();
       spur.connect(laut);
+      spur.connect(hall);
       klaenge[name](ctx.currentTime + 0.03, ...mehr);
     },
   };
