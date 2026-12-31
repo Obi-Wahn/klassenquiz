@@ -83,8 +83,10 @@ func (s *Server) routen() http.Handler {
 		mux.HandleFunc("GET "+pfad, statisch(datei))
 	}
 	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, r *http.Request) {
-		antworten(w, http.StatusOK, map[string]any{"name": "Klassenquiz", "version": version,
-			"zentrale": zentraleVersion, "zentraleAktiv": s.geheimnis != ""})
+		// „anmeldung“: wohin die Zentrale Lehrkräfte und Kinder schickt
+		antworten(w, http.StatusOK, map[string]any{"name": "Klassenquiz", "app": zentraleApp, "version": version,
+			"zentrale": zentraleVersion, "zentraleAktiv": s.geheimnis != "",
+			"anmeldung": map[string]any{"lehrkraft": "/lehrkraft", "schueler": "/schueler", "namensliste": false}})
 	})
 	mux.HandleFunc("GET /api/qr.svg", s.qrCode)
 

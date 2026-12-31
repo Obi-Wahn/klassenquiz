@@ -92,6 +92,17 @@ func TestZentraleSchluessel(t *testing.T) {
 	g.soll(401, rein, schluessel("", "admin", "a", "A", nil))
 }
 
+func TestZentraleGeheimnis(t *testing.T) {
+	neu, frueher := strings.Repeat("n", 32), strings.Repeat("f", 32)
+	for _, f := range [][3]string{{neu, frueher, neu}, {"", frueher, frueher}, {neu, "", neu}, {"zu-kurz", "", ""}, {"", "", ""}} {
+		t.Setenv("ZENTRALE_SCHLUESSEL", f[0])
+		t.Setenv("KLASSENQUIZ_ZENTRALE_SCHLUESSEL", f[1])
+		if g := zentraleGeheimnis(); g != f[2] {
+			t.Errorf("%q: %q", f, g)
+		}
+	}
+}
+
 func TestZentraleInfo(t *testing.T) {
 	s, neu := aufbau(t)
 	g := neu()
@@ -104,6 +115,9 @@ func TestZentraleInfo(t *testing.T) {
 		roh, _ := io.ReadAll(a.Body)
 		a.Body.Close()
 		if soll := fmt.Sprintf(`"zentrale":1,"zentraleAktiv":%t`, geheimnis != ""); !strings.Contains(string(roh), soll) {
+			t.Errorf("%s fehlt in %s", soll, roh)
+		}
+		if soll := `"anmeldung":{"lehrkraft":"/lehrkraft","namensliste":false,"schueler":"/schueler"},"app":"klassenquiz"`; !strings.Contains(string(roh), soll) {
 			t.Errorf("%s fehlt in %s", soll, roh)
 		}
 	}
