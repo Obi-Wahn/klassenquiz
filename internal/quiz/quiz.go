@@ -29,7 +29,8 @@ type Frage struct {
 	Toleranz *float64
 	Einheit  string
 
-	Links []string // Zuordnen: linke Seite, Antworten ist die rechte
+	Links        []string // Zuordnen: linke Seite, Antworten ist die rechte. Zeitstrahl: Zeitangaben
+	ZeitenZeigen bool     // Zeitstrahl: Zeitangaben schon während der Frage
 
 	Ton        string // Dateiname im Ordner toene, sonst leer
 	TonGeraete bool   // auch auf den Schülergeräten abspielbar
@@ -95,7 +96,7 @@ func (f *Frage) pruefen() error {
 		if f.Toleranz != nil && *f.Toleranz < 0 {
 			return errors.New("Die Toleranz darf nicht negativ sein")
 		}
-	case TypReihenfolge, TypZuordnen:
+	case TypReihenfolge, TypZuordnen, TypZeitstrahl:
 		if err := f.ordnenPruefen(); err != nil {
 			return err
 		}

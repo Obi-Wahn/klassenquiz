@@ -42,6 +42,12 @@ import (
 //	Paar: Frankreich = Paris
 //	Paar: Italien = Rom
 //
+//	Frage: Ordne die Ereignisse auf dem Zeitstrahl.
+//	Zeitstrahl: mit Jahreszahlen
+//	1. 1492 = Kolumbus erreicht Amerika
+//	2. 1517 = Luther veröffentlicht seine Thesen
+//
+// Mit „Zeitstrahl: nur Ereignisse“ sind die Zeitangaben freiwillig und erst mit der Lösung zu sehen.
 // Bei jeder Frage geht „Ton: lied.mp3“, dazu „Ton auf Geräten: ja“. „Aufdecken: 5“ zeigt
 // ein Bild stückweise, alle 5 Sekunden ein Teil („Aufdecken: von Hand“: nur auf Knopfdruck).
 //
@@ -241,7 +247,7 @@ func FragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 			}
 			frage.Bild = wert
 		case "nummer":
-			if frage.Typ != "" && frage.Typ != TypReihenfolge {
+			if frage.Typ != "" && frage.Typ != TypReihenfolge && frage.Typ != TypZeitstrahl {
 				return nil, schonAntworten
 			}
 			if wert == "" {
@@ -250,8 +256,28 @@ func FragenLesen(roh []byte, imPool bool) (*Quiz, error) {
 			if n, _ := strconv.Atoi(nummer); n != len(frage.Antworten)+1 {
 				return nil, fehler("Hier wird die Nummer %d erwartet", len(frage.Antworten)+1)
 			}
+			if frage.Typ == TypZeitstrahl {
+				zeit, ereignis := ereignisTeilen(wert)
+				if ereignis == "" {
+					return nil, fehler("Hier fehlt das Ereignis")
+				}
+				frage.Links, frage.Antworten = append(frage.Links, zeit), append(frage.Antworten, ereignis)
+				continue
+			}
 			frage.Typ = TypReihenfolge
 			frage.Antworten = append(frage.Antworten, wert)
+		case "zeitstrahl:":
+			if frage.Typ == TypReihenfolge {
+				return nil, fehler("„Zeitstrahl:“ steht vor den nummerierten Ereignissen")
+			}
+			if frage.Typ != "" {
+				return nil, schonAntworten
+			}
+			zeigen, err := zeitstrahlLesen(wert)
+			if err != nil {
+				return nil, fehler("%w", err)
+			}
+			frage.Typ, frage.ZeitenZeigen = TypZeitstrahl, zeigen
 		case "paar:":
 			if frage.Typ != "" && frage.Typ != TypZuordnen {
 				return nil, schonAntworten

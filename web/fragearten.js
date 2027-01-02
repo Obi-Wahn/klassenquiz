@@ -1,7 +1,7 @@
 "use strict";
-// Reihenfolge, Zuordnen, Ton und das stückweise aufgedeckte Bild, für alle Seiten.
+// Reihenfolge, Zuordnen, Zeitstrahl, Ton und das stückweise aufgedeckte Bild, für alle Seiten.
 
-const zumOrdnen = (f) => f.typ === "reihenfolge" || f.typ === "zuordnen";
+const zumOrdnen = (f) => f.typ === "reihenfolge" || f.typ === "zuordnen" || f.typ === "zeitstrahl";
 const geloest = (f) => Boolean(f.richtig || f.loesung || f.folge);
 
 // ---------- Ton ----------
@@ -38,10 +38,60 @@ function tonZurFrage(f) {
   return f.tonVorne && !geloest(f) && el("p", { class: "leise" }, "🔊 Hör gut zu, der Ton kommt von vorne.");
 }
 
+// ---------- Zeitstrahl ----------
+
+// Eine Zeile je Platz: Zeitangabe oder Nummer, der Strahl mit seinem Punkt, daneben das Ereignis.
+// f.links fehlt, solange die Klasse keine Zeitangaben sehen soll.
+function zeitstrahl(f, inhalt) {
+  const zeiten = f.links || [];
+  const liste = el("ol", { class: "zeitstrahl" + (zeiten.some(Boolean) ? "" : " ohne-zeiten") + (f.antworten.length > 5 ? " voll" : "") },
+    f.antworten.map((_, i) => el("li", {}, el("span", { class: "zeit" }, zeiten.length ? zeiten[i] : i + 1), el("span", { class: "strahl", "aria-hidden": "true" }), inhalt(i))));
+  liste.style.setProperty("--zeit", Math.max(...zeiten.map((z) => z.length), 2) + "ch");
+  return liste;
+}
+
+// Ohne Zeitangaben sagen die Enden, in welche Richtung es geht
+const strahlEnde = (f, i) => (f.links ? "" : i === 0 ? "zuerst" : i === f.antworten.length - 1 ? "zuletzt" : "");
+
+// Ereignisse mit derselben Zeitangabe dürfen die Plätze tauschen. Gilt erst mit der Lösung.
+function stelleStimmt(f, i, w) {
+  const text = f.antworten[w];
+  if (text === undefined) return false;
+  if (text === f.folge[i]) return true;
+  return f.typ === "zeitstrahl" && Boolean(f.links && f.links[i]) && f.folge.some((t, x) => t === text && f.links[x] === f.links[i]);
+}
+
+function zeitstrahlAntwort(f, auswahl, neu) {
+  const fertig = ordnenFertig(f, auswahl);
+  if (aktivesPaar >= f.antworten.length || auswahl[aktivesPaar] !== undefined) aktivesPaar = freieStelle(f, auswahl);
+  const wo = (i) => (f.links ? f.links[i] : "Platz " + (i + 1));
+  return el("div", { class: "zuordnen" },
+    zeitstrahl(f, (i) => {
+      const w = auswahl[i], aktiv = i === aktivesPaar && !fertig;
+      return el("button", {
+        type: "button", class: "platz" + (aktiv ? " aktiv" : ""), "aria-pressed": String(aktiv),
+        "aria-label": wo(i) + ": " + (w === undefined ? "noch offen" : f.antworten[w] + ", wieder herausnehmen"),
+        onclick: () => { auswahl[i] = undefined; aktivesPaar = i; neu(); },
+      }, w === undefined ? el("span", { class: "luecke" }, aktiv ? "?" : strahlEnde(f, i))
+        : el("span", { class: "partner farbe" + w }, f.antworten[w]));
+    }),
+    !fertig && el("p", {}, f.links ? "Was geschah hier? " : "Was kommt hierhin? ", el("strong", {}, wo(aktivesPaar))),
+    !fertig && restAuswahl(f, auswahl, neu));
+}
+
 // ---------- Beamer und Lehrkraft ----------
 
 function ordnungsbereich(f, anzahl) {
   const zuordnen = f.typ === "zuordnen";
+  if (f.typ === "zeitstrahl") {
+    if (!geloest(f)) return el("div", { class: "paare-offen am-strahl" }, zeitstrahl(f, (i) => el("span", { class: "luecke" }, strahlEnde(f, i))), verteilung(f, anzahl));
+    return zeitstrahl(f, (i) => {
+      const n = f.verteilung ? f.verteilung[i] : 0;
+      const balken = el("span", { class: "balken" });
+      balken.style.width = (anzahl ? (100 * n) / anzahl : 0) + "%";
+      return el("div", { class: "antwort richtig farbe" + i }, balken, el("span", { class: "text" }, f.folge[i]), el("span", { class: "ergebnis" }, n + " richtig"));
+    });
+  }
   if (!geloest(f)) {
     const texte = verteilung(f, anzahl);
     if (!zuordnen) return texte;
@@ -64,7 +114,7 @@ let aktivesPaar = 0;
 
 // auswahl ist die Liste der gezeigten Nummern und wird hier verändert, neu() zeichnet danach neu.
 function ordnenAntwort(f, auswahl, neu) {
-  return f.typ === "zuordnen" ? zuordnenAntwort(f, auswahl, neu) : reihenfolgeAntwort(f, auswahl, neu);
+  return { zuordnen: zuordnenAntwort, zeitstrahl: zeitstrahlAntwort, reihenfolge: reihenfolgeAntwort }[f.typ](f, auswahl, neu);
 }
 
 // Offene Stellen gehen als -1 zum Server
@@ -96,11 +146,25 @@ function reihenfolgeAntwort(f, auswahl, neu) {
     rest.length > 0 && el("div", { class: "antworten" }, rest.map((i) => knopf(i))));
 }
 
+// Die erste offene Stelle, 0 wenn alle belegt sind
+const freieStelle = (f, auswahl) => Math.max(0, f.antworten.findIndex((_, i) => auswahl[i] === undefined));
+
+// Was noch zu vergeben ist. Ein Tippen setzt es an die aktive Stelle.
+function restAuswahl(f, auswahl, neu) {
+  return el("div", { class: "auswahl" }, f.antworten.map((text, i) => !auswahl.includes(i) && el("button", {
+    type: "button", class: "partner farbe" + i,
+    onclick: () => {
+      auswahl[aktivesPaar] = i;
+      const offen = f.antworten.map((_, x) => x).filter((x) => !auswahl.includes(x));
+      if (offen.length === 1) auswahl[freieStelle(f, auswahl)] = offen[0]; // das letzte ergibt sich
+      neu();
+    },
+  }, text)));
+}
+
 function zuordnenAntwort(f, auswahl, neu) {
-  const n = f.links.length;
-  const frei = () => { for (let i = 0; i < n; i++) if (auswahl[i] === undefined) return i; return -1; };
-  if (aktivesPaar >= n || auswahl[aktivesPaar] !== undefined && frei() >= 0) aktivesPaar = frei() < 0 ? 0 : frei();
-  const fertig = frei() < 0;
+  const fertig = ordnenFertig(f, auswahl);
+  if (aktivesPaar >= f.links.length || auswahl[aktivesPaar] !== undefined) aktivesPaar = freieStelle(f, auswahl);
   return el("div", { class: "zuordnen" },
     el("div", { class: "paare" }, f.links.map((links, i) => {
       const w = auswahl[i];
@@ -113,19 +177,18 @@ function zuordnenAntwort(f, auswahl, neu) {
           : el("span", { class: "partner farbe" + w }, f.antworten[w]));
     })),
     !fertig && el("p", {}, "Was gehört zu ", el("strong", {}, f.links[aktivesPaar]), "?"),
-    !fertig && el("div", { class: "auswahl" }, f.antworten.map((text, i) => !auswahl.includes(i) && el("button", {
-      type: "button", class: "partner farbe" + i,
-      onclick: () => {
-        auswahl[aktivesPaar] = i;
-        const offen = f.antworten.map((_, x) => x).filter((x) => !auswahl.includes(x));
-        if (offen.length === 1) auswahl[frei()] = offen[0]; // das letzte Paar ergibt sich
-        neu();
-      },
-    }, text))));
+    !fertig && restAuswahl(f, auswahl, neu));
 }
 
 // Auflösung auf dem Schülergerät: jede Stelle mit der eigenen Antwort
 function ordnenAufloesung(f, meine) {
+  if (f.typ === "zeitstrahl") return zeitstrahl(f, (i) => {
+    const eigen = f.antworten[meine[i]], gut = stelleStimmt(f, i, meine[i]);
+    return el("div", { class: "antwort farbe" + i + (gut ? " richtig" : " falsch") },
+      el("span", { class: "text" }, f.folge[i],
+        eigen !== undefined && eigen !== f.folge[i] && el("span", { class: gut ? "darunter" : "eigen" }, "Deine Antwort: " + eigen + (gut ? " (gleiche Zeit, zählt auch)" : ""))),
+      gut && el("span", { class: "ergebnis haken" }, "✓"));
+  });
   const zuordnen = f.typ === "zuordnen";
   return el("ol", { class: "antworten folge" }, f.folge.map((text, i) => {
     const eigen = f.antworten[meine[i]] || null;
@@ -138,4 +201,4 @@ function ordnenAufloesung(f, meine) {
   }));
 }
 
-const ordnenStellen = (f, meine) => f.folge.filter((text, i) => f.antworten[meine[i]] === text).length;
+const ordnenStellen = (f, meine) => f.folge.filter((_, i) => stelleStimmt(f, i, meine[i])).length;

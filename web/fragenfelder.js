@@ -4,7 +4,7 @@
 
 const arten = {
   auswahl: "Vier Antworten", "wahr-falsch": "Wahr oder falsch", schaetzen: "Schätzfrage",
-  bild: "Bilderrätsel", text: "Antwort eintippen", reihenfolge: "Reihenfolge", zuordnen: "Zuordnen",
+  bild: "Bilderrätsel", text: "Antwort eintippen", reihenfolge: "Reihenfolge", zeitstrahl: "Zeitstrahl", zuordnen: "Zuordnen",
   ton: "Hörfrage", puzzle: "Bild aufdecken",
 };
 let naechsteId = 1;
@@ -16,7 +16,7 @@ const fuerSchueler = document.body.classList.contains("schueler");
 function neueFrage(art) {
   return { id: naechsteId++, art, weise: "auswahl", text: "", bild: "", erklaerung: "", antworten: ["", "", "", ""], richtig: [],
     wahr: null, zahl: "", genau: false, toleranz: "", einheit: "", loesungen: "", fach: "", klasse: "", thema: "", zeit: 0, notizen: [],
-    schritte: ["", "", "", ""], paare: [["", ""], ["", ""], ["", ""], ["", ""]], ton: "", tonGeraete: false, takt: "5", vonHand: false };
+    schritte: ["", "", "", ""], paare: [["", ""], ["", ""], ["", ""], ["", ""]], ereignisse: [["", ""], ["", ""], ["", ""], ["", ""]], zeitenZeigen: true, ton: "", tonGeraete: false, takt: "5", vonHand: false };
 }
 
 function vomServer(e) {
@@ -27,6 +27,7 @@ function vomServer(e) {
   if (e.typ === "wahr-falsch") f.wahr = e.richtig[0] === 0;
   if (e.typ === "reihenfolge") f.schritte = e.antworten.slice();
   if (e.typ === "zuordnen") f.paare = e.links.map((l, i) => [l, e.antworten[i]]);
+  if (e.typ === "zeitstrahl") { f.ereignisse = e.antworten.map((a, i) => [(e.links || [])[i] || "", a]); f.zeitenZeigen = e.zeitenZeigen; }
   f.ton = e.ton || ""; f.tonGeraete = Boolean(e.tonGeraete);
   f.vonHand = e.aufdecken === "von Hand";
   if (e.aufdecken && !f.vonHand) f.takt = e.aufdecken;
@@ -46,8 +47,8 @@ function zumServer(f) {
   const t = typ(f);
   return { typ: t, text: f.text, bild: f.bild, erklaerung: f.erklaerung, notizen: f.notizen, fach: f.fach, klasse: f.klasse, thema: f.thema, zeit: f.zeit, einheit: f.einheit, zahl: f.zahl,
     toleranz: f.genau ? f.toleranz.trim() || "0" : "",
-    antworten: { auswahl: f.antworten, reihenfolge: f.schritte, zuordnen: f.paare.map((p) => p[1]) }[t] || [],
-    links: t === "zuordnen" ? f.paare.map((p) => p[0]) : [],
+    antworten: { auswahl: f.antworten, reihenfolge: f.schritte, zuordnen: f.paare.map((p) => p[1]), zeitstrahl: f.ereignisse.map((p) => p[1]) }[t] || [],
+    links: { zuordnen: f.paare.map((p) => p[0]), zeitstrahl: f.ereignisse.map((p) => p[0]) }[t] || [], zeitenZeigen: t === "zeitstrahl" && f.zeitenZeigen,
     ton: f.ton, tonGeraete: f.tonGeraete, aufdecken: f.art !== "puzzle" ? "" : f.vonHand ? "von Hand" : f.takt.trim() || "?",
     richtig: t === "auswahl" ? f.richtig : f.wahr === null ? [] : [f.wahr ? 0 : 1],
     loesungen: f.loesungen.split("\n") };
@@ -77,7 +78,7 @@ function fragenfelder(f, id) {
     mitWeise(f) && el("fieldset", {}, el("legend", {}, "Wie antwortet die Klasse?"),
       radio(id + "weise", "wählt eine Antwort aus", f.weise === "auswahl", () => { f.weise = "auswahl"; merken(); zeichnen(id + "weise0"); }, 0),
       radio(id + "weise", "tippt die Antwort ein", f.weise === "text", () => { f.weise = "text"; merken(); zeichnen(id + "weise1"); }, 1)),
-    { auswahl: antwortfelder, "wahr-falsch": wahrFalsch, schaetzen: schaetzfelder, text: loesungsfeld, reihenfolge: schrittfelder, zuordnen: paarfelder }[typ(f)](f, id),
+    { auswahl: antwortfelder, "wahr-falsch": wahrFalsch, schaetzen: schaetzfelder, text: loesungsfeld, reihenfolge: schrittfelder, zuordnen: paarfelder, zeitstrahl: ereignisfelder }[typ(f)](f, id),
     erklaerungsfeld(f, id),
   ];
 }
@@ -201,6 +202,7 @@ function loesungKurz(e) {
   if (e.typ === "schaetzen") return e.zahl + (e.einheit ? " " + e.einheit : "");
   if (e.typ === "text") return e.loesungen.join(" / ");
   if (e.typ === "reihenfolge") return e.antworten.join(" → ");
+  if (e.typ === "zeitstrahl") return e.antworten.map((a, i) => ((e.links || [])[i] ? e.links[i] + ": " : "") + a).join(" → ");
   if (e.typ === "zuordnen") return e.links.map((l, i) => l + " = " + e.antworten[i]).join(", ");
   return e.richtig.map((i) => e.antworten[i]).join(", ");
 }

@@ -79,6 +79,15 @@ func Schreiben(q *Quiz) []byte {
 			for i, a := range f.Antworten {
 				zeile(strconv.Itoa(i+1)+".", a)
 			}
+		case TypZeitstrahl:
+			zeile("Zeitstrahl:", zeitstrahlText(&f))
+			for i, a := range f.Antworten {
+				zeit := ""
+				if f.Links != nil {
+					zeit = f.Links[i]
+				}
+				zeile(strconv.Itoa(i+1)+".", ereignisZeile(zeit, a))
+			}
 		case TypZuordnen:
 			for i, a := range f.Antworten {
 				zeile("Paar:", PaarText(f.Links[i], a))

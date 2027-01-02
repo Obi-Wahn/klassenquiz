@@ -153,7 +153,7 @@ function neueFrageWaehlen() {
 
 const artHinweis = {
   auswahl: "Eine oder mehrere sind richtig", "wahr-falsch": "Eine Aussage beurteilen", schaetzen: "Eine Zahl schätzen",
-  bild: "Eine Frage zu einem Bild", text: "Ein Wort oder einen Namen schreiben", reihenfolge: "In die richtige Folge bringen",
+  bild: "Eine Frage zu einem Bild", text: "Ein Wort oder einen Namen schreiben", reihenfolge: "In die richtige Folge bringen", zeitstrahl: "Ereignisse zeitlich ordnen",
   zuordnen: "Passende Paare finden", ton: "Eine Frage zu einem Ton", puzzle: "Das Bild erscheint Stück für Stück",
 };
 

@@ -3,7 +3,7 @@
 // Das Klassenquiz selbst schickt nichts ins Internet, kopiert und eingefügt wird von Hand.
 
 const kiWunsch = { thema: "", anzahl: 10, arten: ["auswahl", "wahr-falsch", "schaetzen", "text"], material: false };
-const kiArten = { auswahl: "Vier Antworten", "wahr-falsch": "Wahr oder falsch", schaetzen: "Schätzfrage", text: "Antwort eintippen", reihenfolge: "Reihenfolge", zuordnen: "Zuordnen" };
+const kiArten = { auswahl: "Vier Antworten", "wahr-falsch": "Wahr oder falsch", schaetzen: "Schätzfrage", text: "Antwort eintippen", reihenfolge: "Reihenfolge", zeitstrahl: "Zeitstrahl", zuordnen: "Zuordnen" };
 let kiOffen = false;
 
 function kiVorlage(hatFragen) {
@@ -14,6 +14,7 @@ function kiVorlage(hatFragen) {
     schaetzen: "Nach „Schätzen:“ steht eine einzelne Zahl, danach die Einheit.",
     text: "Nach „Lösung:“ steht ein Wort oder ein kurzer Name. Jede weitere Schreibweise, die auch gilt, bekommt eine eigene Zeile „Lösung:“.",
     reihenfolge: "3 bis 6 nummerierte Zeilen in der richtigen Reihenfolge.",
+    zeitstrahl: "Unter der Frage steht „Zeitstrahl: mit Jahreszahlen“, darunter 3 bis 6 nummerierte Zeilen, das Älteste zuerst. Hinter der Nummer stehen die Jahreszahl oder das Datum, dann „ = “ und das Ereignis. Im Ereignis selbst steht keine Jahreszahl, und keine Zeitangabe kommt doppelt vor.",
     zuordnen: "3 bis 6 Zeilen mit je einem Paar, dazwischen „ = “. Jede rechte Seite kommt nur einmal vor.",
   };
   return [

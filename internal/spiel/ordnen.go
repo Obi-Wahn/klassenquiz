@@ -61,6 +61,9 @@ func (s *Spiel) ordnungText(nr int, a *abgabe) string {
 	var teile []string
 	for i, richtig := range f.Antworten {
 		text := richtig
+		if f.Typ == quiz.TypZeitstrahl {
+			text = f.Ereignis(i)
+		}
 		if a != nil {
 			if text = "?"; a.wahl[i] != stelleOffen {
 				text = f.Antworten[s.mischung[nr][a.wahl[i]]]
@@ -80,12 +83,23 @@ func (s *Spiel) ordnungText(nr int, a *abgabe) string {
 	return strings.Join(teile, " → ")
 }
 
-// richtigeStellen sagt für jede Stelle, ob dort der richtige Text steht. Gleiche Texte sind austauschbar.
+// richtigeStellen sagt für jede Stelle, ob dort der richtige Text steht. Gleiche Texte sind austauschbar,
+// auf dem Zeitstrahl auch Ereignisse mit derselben Zeitangabe.
 func (s *Spiel) richtigeStellen(t *Teilnehmer, nr int) []bool {
 	f := &s.Quiz.Fragen[nr]
 	stellen := make([]bool, len(f.Antworten))
 	for i, w := range t.antworten[nr].wahl {
-		stellen[i] = w != stelleOffen && f.Antworten[s.mischung[nr][w]] == f.Antworten[i]
+		if w == stelleOffen {
+			continue
+		}
+		text := f.Antworten[s.mischung[nr][w]]
+		stellen[i] = text == f.Antworten[i]
+		if f.Typ == quiz.TypZeitstrahl && f.Links != nil && f.Links[i] != "" {
+			// Kommt ein Ereignis mehrfach vor, sehen alle gleich aus. Es zählt jede Zeit, zu der es gehört.
+			for x, a := range f.Antworten {
+				stellen[i] = stellen[i] || a == text && f.Links[x] == f.Links[i]
+			}
+		}
 	}
 	return stellen
 }

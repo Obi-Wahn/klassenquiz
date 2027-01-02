@@ -7,14 +7,16 @@ import (
 	"strings"
 )
 
-// Reihenfolge und Zuordnen. Bei beiden stehen in Frage.Antworten die Texte in der richtigen
+// Reihenfolge, Zuordnen und Zeitstrahl (zeitstrahl.go). Bei allen stehen in Frage.Antworten die Texte in der richtigen
 // Reihenfolge, die Klasse sieht sie gemischt. Beim Zuordnen gehört Antworten[i] zu Links[i].
 const (
 	TypReihenfolge = "reihenfolge"
 	TypZuordnen    = "zuordnen"
 )
 
-func (f *Frage) ZumOrdnen() bool { return f.Typ == TypReihenfolge || f.Typ == TypZuordnen }
+func (f *Frage) ZumOrdnen() bool {
+	return f.Typ == TypReihenfolge || f.Typ == TypZuordnen || f.Typ == TypZeitstrahl
+}
 
 var nummernZeile = regexp.MustCompile(`^(\d{1,2})[.)](?:\s+(.*))?$`)
 
@@ -33,12 +35,17 @@ func (f *Frage) ordnenPruefen() error {
 	was := "Schritte"
 	if f.Typ == TypZuordnen {
 		was = "Paare"
+	} else if f.Typ == TypZeitstrahl {
+		was = "Ereignisse"
 	}
 	if len(f.Antworten) < 2 {
 		return fmt.Errorf("Diese Frage braucht mindestens zwei %s", was)
 	}
 	if len(f.Antworten) > maxAntworten {
 		return fmt.Errorf("Mehr als %d %s gehen nicht", maxAntworten, was)
+	}
+	if f.Typ == TypZeitstrahl {
+		return f.zeitstrahlPruefen()
 	}
 	for i, links := range f.Links {
 		if l, r, ok := paarTeilen(PaarText(links, f.Antworten[i])); !ok || l != links || r != f.Antworten[i] {

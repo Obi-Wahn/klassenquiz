@@ -53,7 +53,7 @@ func TestQuizListe(t *testing.T) {
 	lehrer.soll(200, "/api/lehrkraft/anmelden", `{"pin":"4711"}`)
 	os.WriteFile(filepath.Join(s.quizOrdner, "kaputt.txt"), []byte("Frage: ?"), 0o644)
 	st, roh := lehrer.holen("/api/lehrkraft/quizze")
-	if st != 200 || strings.Contains(string(roh), "kaputt") || strings.Count(string(roh), `"datei"`) != 3 {
+	if st != 200 || strings.Contains(string(roh), "kaputt") || strings.Count(string(roh), `"datei"`) != 4 {
 		t.Error(st, string(roh))
 	}
 }

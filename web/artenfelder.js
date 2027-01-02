@@ -1,5 +1,5 @@
 "use strict";
-// Eingabefelder für Reihenfolge, Zuordnen, Hörfrage und Bild aufdecken. Ergänzt fragenfelder.js.
+// Eingabefelder für Reihenfolge, Zuordnen, Zeitstrahl, Hörfrage und Bild aufdecken. Ergänzt fragenfelder.js.
 
 // ---------- Reihenfolge, Zuordnen, Aufdecken ----------
 
@@ -29,6 +29,22 @@ function paarfelder(f, id) {
       zeilenfeld(id + "paar" + i, paar[0], "Paar " + (i + 1) + ", links", (w) => { paar[0] = w; }), el("span", { class: "pfeil" }, "→"),
       zeilenfeld(id + "partner" + i, paar[1], "Paar " + (i + 1) + ", rechts", (w) => { paar[1] = w; }))),
     mehrZeilen(f.paare, ["", ""], id + "paar", "＋ Paar"));
+}
+
+function ereignisfelder(f, id) {
+  return el("fieldset", {}, el("legend", {}, "Was steht am Zeitstrahl?"),
+    radio(id + "zeiten", "Jahreszahlen oder Daten, die Ereignisse gehören dazu", f.zeitenZeigen, () => { f.zeitenZeigen = true; merken(); zeichnen(id + "zeiten0"); }, 0),
+    radio(id + "zeiten", "nur Ereignisse, gesucht ist die Reihenfolge", !f.zeitenZeigen, () => { f.zeitenZeigen = false; merken(); zeichnen(id + "zeiten1"); }, 1),
+    el("p", { class: "leise" }, "Das Älteste zuerst eintragen, die Klasse sieht die Ereignisse gemischt. Leere Zeilen fallen weg."
+      + (f.zeitenZeigen ? "" : " Zeitangaben sind hier freiwillig und erscheinen erst mit der Lösung.")),
+    f.ereignisse.map((e, i) => {
+      const zeit = zeilenfeld(id + "zeitangabe" + i, e[0], "Zeitangabe " + (i + 1), (w) => { e[0] = w; });
+      zeit.maxLength = 40;
+      if (i === 0) zeit.placeholder = "z. B. 1492";
+      return el("div", { class: "antwortzeile ereigniszeile" }, zeit, el("span", { class: "strahl", "aria-hidden": "true" }),
+        zeilenfeld(id + "ereignis" + i, e[1], "Ereignis " + (i + 1), (w) => { e[1] = w; }));
+    }),
+    mehrZeilen(f.ereignisse, ["", ""], id + "zeitangabe", "＋ Ereignis"));
 }
 
 function aufdeckfeld(f, id) {

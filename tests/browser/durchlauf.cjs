@@ -118,16 +118,16 @@ async function schritt(name, tun) {
       await lehrer.goto(basis + "/lehrkraft/editor?ansicht=text");
       await knopf(lehrer, "KI-Vorlage").click();
       await lehrer.fill("#ki-thema", "Wale");
-      for (const art of ["Reihenfolge", "Zuordnen"]) await lehrer.getByLabel(art, { exact: true }).check();
+      for (const art of ["Reihenfolge", "Zeitstrahl", "Zuordnen"]) await lehrer.getByLabel(art, { exact: true }).check();
       const vorlage = await lehrer.inputValue("#ki-text");
       assert.match(vorlage, /Thema: Wale\n/);
       await knopf(lehrer, "Vorlage kopieren").click();
       await lehrer.getByText("✓ Vorlage kopiert").waitFor();
       // Alle Beispiele der Vorlage liest das Programm auch wirklich
       const beispiele = [...vorlage.matchAll(/Beispiel:\n([^]*?Erklärung: …)/g)].map((m) => m[1]);
-      assert.equal(beispiele.length, 6);
+      assert.equal(beispiele.length, 7);
       await lehrer.fill("#quiztext", "```text\nTitel: KI\n\n" + beispiele.join("\n\n") + "\n```");
-      await lehrer.getByText("✓ 6 Fragen erkannt").waitFor();
+      await lehrer.getByText("✓ 7 Fragen erkannt").waitFor();
       await lehrer.getByText("Entwurf gesichert").waitFor();
       await lehrer.reload();
       assert.match(await lehrer.inputValue("#quiztext"), /Titel: KI/);
@@ -234,6 +234,52 @@ async function schritt(name, tun) {
       await lehrer.getByText("2 von 16 Teilen sichtbar").waitFor();
       await lehrer.waitForTimeout(300);
       assert.equal(await lehrer.getByText("2 von 16 Teilen sichtbar").count(), 1);
+    });
+
+    await schritt("Zeitstrahl: im Editor anlegen, mit und ohne Jahreszahlen spielen", async () => {
+      await lehrer.goto(basis + "/lehrkraft/editor");
+      await lehrer.fill("#titel", "Strahl");
+      for (const mit of [true, false]) {
+        await lehrer.click("#dazu"); await lehrer.click("#art-zeitstrahl");
+        await lehrer.getByLabel("Frage", { exact: true }).fill(mit ? "Was geschah wann?" : "Was war zuerst?");
+        for (const [i, [zeit, was]] of [["1492", "Kolumbus"], ["1517", "Luther"], ["1789", "Revolution"]].entries()) {
+          await lehrer.getByLabel("Zeitangabe " + (i + 1), { exact: true }).fill(zeit);
+          await lehrer.getByLabel("Ereignis " + (i + 1), { exact: true }).fill(was);
+        }
+        if (!mit) await lehrer.getByLabel(/^nur Ereignisse/).check();
+      }
+      await speichern();
+      const zeilen = "1. 1492 = Kolumbus\n2. 1517 = Luther\n3. 1789 = Revolution\n";
+      const text = quizDatei("quiz-strahl.txt");
+      assert(text.includes("Zeitstrahl: mit Jahreszahlen\n" + zeilen) && text.includes("Zeitstrahl: nur Ereignisse\n" + zeilen), text);
+
+      await lehrer.goto(basis + "/lehrkraft");
+      await knopf(lehrer, "Quiz abbrechen").click();
+      await knopf(lehrer, "Wirklich abbrechen und alles löschen?").click();
+      await knopf(lehrer, "Strahl starten").click();
+      await kind.fill("#code", await lehrer.locator(".code").textContent()); await kind.fill("#name", "Mia");
+      await knopf(kind, "Mitmachen").click();
+      await kind.getByText("Du bist dabei!").waitFor();
+      await weiter("Erste Frage zeigen");
+      await kind.getByText("Was geschah hier? 1492").waitFor();
+      await beamer.getByText("1492").waitFor();
+      await knopf(kind, "1789: noch offen").click(); // eine Stelle selbst wählen
+      await knopf(kind, "Revolution").click();
+      await knopf(kind, "Kolumbus").click(); // der letzte Platz ergibt sich
+      await knopf(kind, "1517: Luther, wieder herausnehmen").waitFor();
+      await knopf(kind, "Antwort abschicken").click();
+      await kind.getByText("Antwort ist angekommen").waitFor();
+      await weiter("Auflösen");
+      await kind.getByText("Richtig!").waitFor();
+      await weiter("Zwischenstand zeigen"); await weiter("Nächste Frage");
+      await kind.getByText("Was kommt hierhin? Platz 1").waitFor();
+      for (const s of [kind, beamer]) assert.equal(await s.getByText("1492").count(), 0);
+      await knopf(kind, "Luther").click(); await knopf(kind, "Kolumbus").click();
+      await knopf(kind, "Antwort abschicken").click();
+      await kind.getByText("Antwort ist angekommen").waitFor();
+      await weiter("Auflösen");
+      await kind.getByText("Teilweise richtig: 1 von 3").waitFor();
+      for (const s of [kind, beamer, lehrer]) await s.getByText("1492", { exact: true }).waitFor();
     });
     assert.deepEqual(schief, []);
   } finally {

@@ -1,0 +1,20 @@
+# Zeitstrahl in beiden Fassungen: mit Jahreszahlen und nur mit Ereignissen.
+
+Titel: Beispiel: Zeitstrahl
+
+# Die Klasse sieht die Jahreszahlen und setzt die gemischten Ereignisse daran.
+Frage: Was geschah wann?
+Zeitstrahl: mit Jahreszahlen
+1. 1492 = Kolumbus erreicht Amerika
+2. 1517 = Luther veröffentlicht seine Thesen
+3. 1789 = Beginn der Französischen Revolution
+4. 1969 = Erste Menschen auf dem Mond
+5. 1989 = Fall der Berliner Mauer
+
+# Hier fehlt der Klasse die Zeitangabe, sie erscheint erst mit der Lösung. Ganz ohne geht es auch.
+Frage: Was geschah zuerst, was zuletzt?
+Zeitstrahl: nur Ereignisse
+1. um 2600 v. Chr. = Bau der Cheops-Pyramide
+2. 776 v. Chr. = Erste überlieferte Olympische Spiele
+3. 79 n. Chr. = Ausbruch des Vesuvs bei Pompeji
+4. 800 = Kaiserkrönung Karls des Großen
