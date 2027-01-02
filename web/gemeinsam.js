@@ -165,6 +165,7 @@ function antwortbereich(f, anzahl) {
 function aufgabe(f) {
   if (f.typ === "reihenfolge") return "Tippe die Antworten der Reihe nach an.";
   if (f.typ === "zuordnen") return "Finde zu jedem Begriff den passenden Partner.";
+  if (f.typ === "zeitstrahl") return f.links ? "Setze jedes Ereignis an seine Stelle auf dem Zeitstrahl." : "Bringe die Ereignisse in die richtige Reihenfolge, das älteste zuerst.";
   if (f.typ === "text") return "Tippe deine Antwort ein.";
   return "Schätze" + (f.einheit ? " in " + f.einheit : "") + "." +
     (f.amNaechsten ? " Je näher, desto mehr Punkte." : "");

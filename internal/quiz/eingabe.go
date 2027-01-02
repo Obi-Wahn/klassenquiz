@@ -24,11 +24,14 @@ type FrageEingabe struct {
 	Zeit       int      `json:"zeit"` // Sekunden, 0: wie beim Quiz, -1: ohne
 	Notizen    []string `json:"notizen"`
 
-	Links      []string `json:"links"`
-	Ton        string   `json:"ton"`
-	TonGeraete bool     `json:"tonGeraete"`
-	Aufdecken  string   `json:"aufdecken"` // Sekunden je Teil, „von Hand“ oder leer
-	Zuordnung           // nur im Fragenpool
+	Links []string `json:"links"`
+	// Zeitstrahl: Zeitangaben schon während der Frage
+	ZeitenZeigen bool `json:"zeitenZeigen"`
+
+	Ton        string `json:"ton"`
+	TonGeraete bool   `json:"tonGeraete"`
+	Aufdecken  string `json:"aufdecken"` // Sekunden je Teil, „von Hand“ oder leer
+	Zuordnung         // nur im Fragenpool
 }
 
 type Eingabe struct {
@@ -121,7 +124,7 @@ func (e *FrageEingabe) Frage() (*Frage, error) {
 		if len(f.Loesungen) == 0 {
 			return nil, errors.New("Hier fehlt die richtige Antwort")
 		}
-	case TypReihenfolge, TypZuordnen:
+	case TypReihenfolge, TypZuordnen, TypZeitstrahl:
 		if err := e.ordnenAusEditor(f); err != nil {
 			return nil, err
 		}
@@ -134,7 +137,7 @@ func (e *FrageEingabe) Frage() (*Frage, error) {
 func FrageEingabeAus(f Frage) FrageEingabe {
 	e := FrageEingabe{Typ: f.Typ, Text: f.Text, Bild: f.Bild, Erklaerung: f.Erklaerung, Zeit: f.Zeit, Antworten: f.Antworten, Richtig: f.Richtig,
 		Einheit: f.Einheit, Loesungen: f.Loesungen, Notizen: f.Notizen, Zuordnung: f.Zuordnung,
-		Links: f.Links, Ton: f.Ton, TonGeraete: f.TonGeraete}
+		Links: f.Links, ZeitenZeigen: f.ZeitenZeigen, Ton: f.Ton, TonGeraete: f.TonGeraete}
 	if f.Aufdecken != 0 {
 		e.Aufdecken = aufdeckenText(f.Aufdecken)
 	}
@@ -157,10 +160,11 @@ func EingabeAus(q *Quiz) Eingabe {
 
 // ordnenAusEditor übernimmt die Felder des Editors, leere Zeilen fallen weg.
 func (e *FrageEingabe) ordnenAusEditor(f *Frage) error {
+	f.ZeitenZeigen = f.Typ == TypZeitstrahl && e.ZeitenZeigen
 	for i, a := range e.Antworten {
 		a = Einzeilig(a)
 		links := ""
-		if f.Typ == TypZuordnen && i < len(e.Links) {
+		if f.Typ != TypReihenfolge && i < len(e.Links) {
 			links = Einzeilig(e.Links[i])
 		}
 		if a == "" && links == "" {
@@ -172,6 +176,12 @@ func (e *FrageEingabe) ordnenAusEditor(f *Frage) error {
 			}
 			f.Links = append(f.Links, links)
 		}
+		if f.Typ == TypZeitstrahl {
+			if a == "" {
+				return fmt.Errorf("Bei „%s“ fehlt das Ereignis", links)
+			}
+			f.Links = append(f.Links, links)
+		}
 		f.Antworten = append(f.Antworten, a)
 	}
 	return nil
@@ -179,7 +189,7 @@ func (e *FrageEingabe) ordnenAusEditor(f *Frage) error {
 
 // VonSchuelern lässt nur durch, was die Lehrkraft in Ruhe prüfen kann: kurze Texte, keine Bilder und Töne, keine Notizen.
 func (e FrageEingabe) VonSchuelern() (FrageEingabe, error) {
-	sauber := FrageEingabe{Typ: e.Typ, Text: NameSaeubern(e.Text), Richtig: e.Richtig,
+	sauber := FrageEingabe{Typ: e.Typ, Text: NameSaeubern(e.Text), Richtig: e.Richtig, ZeitenZeigen: e.ZeitenZeigen,
 		Zahl: e.Zahl, Toleranz: e.Toleranz, Einheit: NameSaeubern(e.Einheit), Erklaerung: NameSaeubern(e.Erklaerung)}
 	for _, a := range e.Antworten {
 		sauber.Antworten = append(sauber.Antworten, NameSaeubern(a))

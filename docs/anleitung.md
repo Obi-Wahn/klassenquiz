@@ -27,7 +27,7 @@ Alles zur Bedienung. Installation und erster Start stehen im [README](../README.
 
 <img src="bilder/steuerung.png" width="70%" alt="Seite der Lehrkraft während einer Frage: links die Frage und der Knopf „Auflösen“, rechts, wer noch fehlt und wer fertig ist, darunter die Wartezeiten und die Schalter für Töne und Bildeffekte">
 
-**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Fehlt nur etwas, steht auf dem Gerät „Noch nicht vollständig“ statt „Leider falsch“, Punkte gibt es dafür nicht. Bei Reihenfolge und Zuordnen gibt es für jede richtige Stelle anteilig Punkte. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Hat dort niemand geschätzt, darf sie höchstens 10 Prozent danebenliegen. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `internal/spiel/wertung.go`.
+**Punkte:** Eine richtige Antwort bringt 10 Punkte, eine falsche keine. Bei mehreren richtigen Antworten müssen alle stimmen. Fehlt nur etwas, steht auf dem Gerät „Noch nicht vollständig“ statt „Leider falsch“, Punkte gibt es dafür nicht. Bei Reihenfolge, Zeitstrahl und Zuordnen gibt es für jede richtige Stelle anteilig Punkte. Bei Schätzfragen bekommen die drei nächsten Schätzungen 10, 6 und 3 Punkte, außer es ist eine erlaubte Abweichung eingestellt. Beim Üben ist eine Schätzung richtig, wenn sie in der Klasse für Punkte gereicht hätte. Hat dort niemand geschätzt, darf sie höchstens 10 Prozent danebenliegen. Wer gleich viele Punkte hat, teilt sich den Platz. Ändern lässt sich das in `internal/spiel/wertung.go`.
 
 **Tempo:** Wer schnell richtig antwortet, bekommt bis zu 5 Punkte extra. Die Zeit für eine Frage ist in fünf gleiche Abschnitte geteilt: im ersten gibt es 5 Punkte dazu, im zweiten 4, im letzten noch 1. Bei einer Frage ohne Zeitlimit gelten dafür 30 Sekunden, danach bleibt es bei 10 Punkten. Ändert ein Kind seine Antwort, zählt die Zeit der letzten Änderung. Bei Schätzfragen, bei denen die nächste Schätzung gewinnt, zählt nur die Genauigkeit. Für ein Quiz ohne Zeitdruck lässt sich das Tempo im Frageneditor abschalten.
 
@@ -55,7 +55,7 @@ Namen und Antworten liegen nur im Arbeitsspeicher. Mit **Fertig, Ergebnisse lös
 
 ## Eigene Quizze
 
-Auf der Seite der Lehrkraft **Neues Quiz** oder bei einem vorhandenen **Bearbeiten** wählen, Fragen eingeben, **Speichern**. Links steht die Liste aller Fragen, rechts die gewählte. Neun Arten gibt es:
+Auf der Seite der Lehrkraft **Neues Quiz** oder bei einem vorhandenen **Bearbeiten** wählen, Fragen eingeben, **Speichern**. Links steht die Liste aller Fragen, rechts die gewählte. Zehn Arten gibt es:
 
 | Art | So antwortet die Klasse |
 | --- | --- |
@@ -65,6 +65,7 @@ Auf der Seite der Lehrkraft **Neues Quiz** oder bei einem vorhandenen **Bearbeit
 | Bilderrätsel | zum Bild eine Antwort auswählen oder eintippen |
 | Antwort eintippen | eintippen. Groß- und Kleinschreibung, Leerzeichen und ein Artikel davor sind egal |
 | Reihenfolge | die gemischten Schritte der Reihe nach antippen |
+| Zeitstrahl | gemischte Ereignisse an die richtige Stelle setzen, mit oder ohne Jahreszahlen |
 | Zuordnen | zu jedem Begriff den passenden Partner antippen |
 | Hörfrage | zum Ton eine Antwort auswählen oder eintippen |
 | Bild aufdecken | erkennen, was ein Bild zeigt, während es Teil für Teil sichtbar wird |
@@ -76,6 +77,13 @@ Ein Bild geht bei jeder Frage. Der Browser verkleinert es vor dem Hochladen, Auf
 Hat sich bei einer eingetippten Antwort jemand nur vertippt, zählt sie bei der Auflösung mit **Gelten lassen** doch, auch für alle mit derselben Schreibweise.
 
 **Ton:** MP3, M4A, AAC und WAV gehen direkt, andere Formate wandelt der Browser um, wenn er sie kennt. Aufnehmen geht im Editor nur an dem Rechner, auf dem das Quiz läuft, denn über das Schulnetz geben Browser das Mikrofon nicht frei. Der Ton startet auf Knopfdruck auf dem Beamer oder der Seite der Lehrkraft, auf Wunsch auch auf den Schülergeräten.
+
+**Zeitstrahl:** Die Ereignisse im Editor von alt nach neu eintragen, höchstens sechs. Dazu wählen, was die Klasse sieht:
+
+- **Jahreszahlen oder Daten:** Sie stehen schon am Zeitstrahl, die Klasse setzt die gemischten Ereignisse daran. Die Zeitangabe darf frei formuliert sein, zum Beispiel `1492`, `14. Juli 1789`, `44 v. Chr.` oder `um 800`.
+- **Nur Ereignisse:** Die Klasse findet die Reihenfolge selbst. Sind Zeitangaben eingetragen, erscheinen sie erst mit der Lösung.
+
+Haben zwei Ereignisse dieselbe Zeitangabe, zählen beide Plätze als richtig. Stehen reine Jahreszahlen in der falschen Reihenfolge, meldet das der Editor.
 
 **Bild aufdecken:** Das Bild hat 16 Teile, eins ist gleich zu sehen. Die übrigen erscheinen von selbst im eingestellten Takt oder auf Knopfdruck der Lehrkraft. Verdeckte Teile sind auch auf den Schülergeräten nicht abrufbar. Beim Üben ist gleich das ganze Bild da.
 
@@ -134,12 +142,17 @@ Sortiere nach der Zeit.
 2. Ludwig XIV.
 3. Napoleon
 
+Was geschah wann?
+Zeitstrahl: mit Jahreszahlen
+1. 1789 = Beginn der Revolution
+2. 1804 = Napoleon wird Kaiser
+
 Was gehört zusammen?
 Seine = Paris
 Rhône = Lyon
 ```
 
-Eine Leerzeile trennt die Fragen, `Frage:` davor ist freiwillig. Nummerierte Fragen sowie Gedankenstriche und Aufzählungspunkte aus Word gehen auch. Folgt auf eine Reihenfolge eine nummerierte Frage, gehört `Frage:` davor.
+Eine Leerzeile trennt die Fragen, `Frage:` davor ist freiwillig. Nummerierte Fragen sowie Gedankenstriche und Aufzählungspunkte aus Word gehen auch. Folgt auf eine Reihenfolge oder einen Zeitstrahl eine nummerierte Frage, gehört `Frage:` davor.
 
 ### Fragen von einer KI
 
@@ -186,6 +199,11 @@ Frage: Sortiere nach der Zeit.
 2. Ludwig XIV.
 3. Napoleon
 
+Frage: Was geschah wann?
+Zeitstrahl: mit Jahreszahlen
+1. 1789 = Beginn der Revolution
+2. 1804 = Napoleon wird Kaiser
+
 Frage: Was gehört zusammen?
 Paar: Seine = Paris
 Paar: Rhône = Lyon
@@ -201,7 +219,7 @@ Aufdecken: 5
 Lösung: Schloss Versailles
 ```
 
-`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. Nummern geben die richtige Reihenfolge an. `Aufdecken:` nennt die Sekunden je Teil oder `von Hand`. `Ton:` und `Erklärung:` gehen bei jeder Frage. `Fach:` und `Klasse:` stehen vor der ersten Frage und sind freiwillig. `Zeit:` nennt das Zeitlimit in Sekunden, vor der ersten Frage für das ganze Quiz, sonst für eine Frage (`Zeit: ohne` nimmt sie aus). `Tempo: aus` vor der ersten Frage schaltet die Tempo-Punkte ab. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
+`+` steht vor richtigen, `-` vor falschen Antworten (2 bis 6 je Frage). `Toleranz:` und `Einheit:` sind freiwillig, bei `Lösung:` gilt jede Zeile. Nummern geben die richtige Reihenfolge an. Mit `Zeitstrahl: nur Ereignisse` sind die Zeitangaben vor dem `=` freiwillig und erst mit der Lösung zu sehen. `Aufdecken:` nennt die Sekunden je Teil oder `von Hand`. `Ton:` und `Erklärung:` gehen bei jeder Frage. `Fach:` und `Klasse:` stehen vor der ersten Frage und sind freiwillig. `Zeit:` nennt das Zeitlimit in Sekunden, vor der ersten Frage für das ganze Quiz, sonst für eine Frage (`Zeit: ohne` nimmt sie aus). `Tempo: aus` vor der ersten Frage schaltet die Tempo-Punkte ab. Zeilen mit `#` sind Notizen. Steckt ein Fehler in der Datei, nennt die Seite der Lehrkraft die Zeile.
 
 ## Fragen der Klasse
 
@@ -214,7 +232,7 @@ Zur Vorbereitung kann die Klasse eigene Fragen mit Antworten einreichen:
 
 <img src="bilder/einreichen.png" width="50%" alt="Gerät eines Kindes: Formular mit Frage, vier Antworten, Haken bei der richtigen, Code und freiwilligem Namen">
 
-Möglich sind vier Antworten, wahr oder falsch, Schätzfrage, Antwort eintippen, Reihenfolge und Zuordnen. Bilder und Töne kann nur die Lehrkraft beim Prüfen ergänzen. Eine Erklärung dürfen die Kinder dazuschreiben. Der Name ist freiwillig. Er steht bis zur Prüfung in `daten/eingereicht.json` und wird beim Aufnehmen oder Ablehnen gelöscht. Der Fragenpool liegt als Textdatei in `daten/fragenpool.txt`, im selben Format wie ein Quiz, dazu `Fach:`, `Klasse:` und `Thema:` je Frage.
+Möglich sind vier Antworten, wahr oder falsch, Schätzfrage, Antwort eintippen, Reihenfolge, Zeitstrahl und Zuordnen. Bilder und Töne kann nur die Lehrkraft beim Prüfen ergänzen. Eine Erklärung dürfen die Kinder dazuschreiben. Der Name ist freiwillig. Er steht bis zur Prüfung in `daten/eingereicht.json` und wird beim Aufnehmen oder Ablehnen gelöscht. Der Fragenpool liegt als Textdatei in `daten/fragenpool.txt`, im selben Format wie ein Quiz, dazu `Fach:`, `Klasse:` und `Thema:` je Frage.
 
 ## Anmeldung über die Schulapp-Zentrale
 

@@ -4,8 +4,8 @@
 
 ![Siegerehrung auf dem Beamer: ein Treppchen mit Platz 1, 2 und 3, darüber die Spitznamen, darin die Punkte, davor fliegt Konfetti](docs/bilder/siegerehrung.png)
 
-- **Neun Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen, Reihenfolge, Zuordnen, Hörfrage und ein Bild, das stückweise aufgedeckt wird
-- **Frageneditor** im Browser, auf Wunsch ganz [als Text](docs/anleitung.md#als-text-schreiben), dazu drei Beispiel-Quizze zum Ausprobieren
+- **Zehn Fragearten:** vier Antworten, wahr oder falsch, Schätzfrage, Bilderrätsel, Antwort eintippen, Reihenfolge, Zeitstrahl, Zuordnen, Hörfrage und ein Bild, das stückweise aufgedeckt wird
+- **Frageneditor** im Browser, auf Wunsch ganz [als Text](docs/anleitung.md#als-text-schreiben), dazu vier Beispiel-Quizze zum Ausprobieren
 - **Erklärung** zu jeder Frage, auf Wunsch: Sie erscheint mit der Lösung und beim Üben
 - **KI-Vorlage:** Anweisung für ChatGPT, Claude und andere kopieren, die fertigen Fragen [als Text einfügen](docs/anleitung.md#fragen-von-einer-ki)
 - **Demo** zum Prüfen: das Quiz vorher allein durchgehen, mit Beamer und Schülergerät nebeneinander

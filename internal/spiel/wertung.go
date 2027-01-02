@@ -27,7 +27,7 @@ func (s *Spiel) hatRichtig(t *Teilnehmer, nr int) bool {
 		return hoechstens(math.Abs(a.zahl-f.Zahl), grenze)
 	case quiz.TypText:
 		return slices.ContainsFunc(f.Loesungen, func(l string) bool { return vereinfacht(l) == vereinfacht(a.text) })
-	case quiz.TypReihenfolge, quiz.TypZuordnen:
+	case quiz.TypReihenfolge, quiz.TypZuordnen, quiz.TypZeitstrahl:
 		return anzahlRichtig(s.richtigeStellen(t, nr)) == len(f.Antworten)
 	}
 	return slices.Equal(a.wahl, f.Richtig)

@@ -95,7 +95,7 @@ func TestBeispieleSindGueltig(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(ordner, "kaputt.txt"), []byte("Frage: ?"), 0o644)
 	liste, err := Liste(ordner)
-	if err != nil || len(liste) != 4 {
+	if err != nil || len(liste) != 5 {
 		t.Fatal(liste, err)
 	}
 	for _, e := range liste {

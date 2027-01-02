@@ -35,7 +35,7 @@ func TestTextansicht(t *testing.T) {
 			t.Error(d, m)
 		}
 	}
-	if len(dateien) != 3 {
+	if len(dateien) != 4 {
 		t.Error(dateien)
 	}
 

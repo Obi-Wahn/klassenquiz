@@ -28,7 +28,7 @@ var codeZaun = regexp.MustCompile("^```\\w*$")
 func bekannteZeile(schluessel string) bool {
 	switch schluessel {
 	case "+", "-", "nummer", "wahr", "falsch", "titel:", "fach:", "klasse:", "thema:", "frage:", "tempo:", "zeit:",
-		"schätzen:", "schaetzen:", "toleranz:", "einheit:", "lösung:", "loesung:", "bild:", "paar:",
+		"schätzen:", "schaetzen:", "toleranz:", "einheit:", "lösung:", "loesung:", "bild:", "paar:", "zeitstrahl:",
 		"ton:", "ton auf geräten:", "ton auf geraeten:", "aufdecken:", "erklärung:", "erklaerung:":
 		return true
 	}
@@ -36,7 +36,7 @@ func bekannteZeile(schluessel string) bool {
 }
 
 // frageOhneSchluessel erkennt eine neue Frage, vor der „Frage:“ fehlt: die erste Zeile nach einer Leerzeile.
-// Auch nummerierte Fragen gehen, solange die Nummer kein Schritt einer Reihenfolge ist.
+// Auch nummerierte Fragen gehen, solange die Nummer kein Schritt einer Reihenfolge oder eines Zeitstrahls ist.
 func frageOhneSchluessel(frage *Frage, zeile, schluessel, wert, nummer string, neuerBlock bool) (string, bool) {
 	if frage != nil && !neuerBlock {
 		return "", false
@@ -45,7 +45,7 @@ func frageOhneSchluessel(frage *Frage, zeile, schluessel, wert, nummer string, n
 		if frage != nil && frage.Typ == "" {
 			return "", false
 		}
-		if frage != nil && frage.Typ == TypReihenfolge {
+		if frage != nil && (frage.Typ == TypReihenfolge || frage.Typ == TypZeitstrahl) {
 			if n, _ := strconv.Atoi(nummer); n == len(frage.Antworten)+1 {
 				return "", false
 			}

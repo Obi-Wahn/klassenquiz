@@ -21,7 +21,7 @@ type ansichtFrage struct {
 	Einheit   string   `json:"einheit,omitempty"`
 	// Schätzfrage ohne Toleranz: Die nächste Schätzung bekommt den Punkt
 	AmNaechsten bool     `json:"amNaechsten,omitempty"`
-	Links       []string `json:"links,omitempty"`      // Zuordnen
+	Links       []string `json:"links,omitempty"`      // Zuordnen, beim Zeitstrahl die Zeitangaben
 	Ton         string   `json:"ton,omitempty"`        // Adresse, wenn der Ton hier abspielbar ist
 	TonVorne    bool     `json:"tonVorne,omitempty"`   // Schüler: Der Ton läuft nur vorne
 	Teile       int      `json:"teile,omitempty"`      // Bild aufdecken: Teile insgesamt
@@ -32,7 +32,7 @@ type ansichtFrage struct {
 	Beginn int64 `json:"beginn"`
 	Ende   int64 `json:"ende,omitempty"`
 	// erst bei der Auflösung:
-	Folge        []string `json:"folge,omitempty"` // Reihenfolge und Zuordnen: die Texte an der richtigen Stelle
+	Folge        []string `json:"folge,omitempty"` // beim Ordnen: die Texte an der richtigen Stelle
 	Richtig      []int    `json:"richtig,omitempty"`
 	Verteilung   []int    `json:"verteilung,omitempty"`
 	AllesRichtig int      `json:"allesRichtig"`
@@ -127,6 +127,9 @@ func (s *Spiel) frageAnsicht(verteilung bool) *ansichtFrage {
 	}
 	if f.ZumOrdnen() {
 		a.Antworten, a.Links = gemischt(f, s.mischung[s.Nr]), f.Links
+		if f.Typ == quiz.TypZeitstrahl && !f.ZeitenZeigen && s.Phase == PhaseFrage {
+			a.Links = nil // die Zeitangaben wären schon die Lösung
+		}
 	}
 	if f.Ton != "" {
 		if verteilung || f.TonGeraete {
@@ -288,6 +291,12 @@ func vorab(f *quiz.Frage) string {
 		return strings.Join(f.Loesungen, " / ")
 	case quiz.TypReihenfolge:
 		return strings.Join(f.Antworten, " → ")
+	case quiz.TypZeitstrahl:
+		teile := make([]string, len(f.Antworten))
+		for i := range teile {
+			teile[i] = f.Ereignis(i)
+		}
+		return strings.Join(teile, " → ")
 	case quiz.TypZuordnen:
 		paare := make([]string, len(f.Links))
 		for i, l := range f.Links {

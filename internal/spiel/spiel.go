@@ -154,7 +154,7 @@ func (s *Spiel) Antworten(t *Teilnehmer, nr int, wahl []int, text string) error 
 		}
 		s.abgeben(t, abgabe{text: text})
 		return nil
-	case quiz.TypReihenfolge, quiz.TypZuordnen:
+	case quiz.TypReihenfolge, quiz.TypZuordnen, quiz.TypZeitstrahl:
 		if !ordnungGueltig(wahl, len(f.Antworten)) {
 			return errors.New("Deine Antwort ist noch nicht vollständig.")
 		}
