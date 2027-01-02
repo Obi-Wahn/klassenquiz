@@ -204,7 +204,9 @@ async function schritt(name, tun) {
       await beitreten(kind);
       await kind.getByText("Du bist dabei!").waitFor();
       await weiter("Erste Frage zeigen");
+      assert.equal(await kind.getByText("Noch nicht abgeschickt!").count(), 0);
       await kind.locator(".antwort", { hasText: "11" }).click();
+      await kind.getByText("Noch nicht abgeschickt!").waitFor();
       await knopf(kind, "Antwort abschicken").click();
       await kind.getByText("Antwort ist angekommen").waitFor();
 
@@ -267,8 +269,10 @@ async function schritt(name, tun) {
       await knopf(kind, "Revolution").click();
       await knopf(kind, "Kolumbus").click(); // der letzte Platz ergibt sich
       await knopf(kind, "1517: Luther, wieder herausnehmen").waitFor();
+      await kind.getByText("Noch nicht abgeschickt!").waitFor();
       await knopf(kind, "Antwort abschicken").click();
       await kind.getByText("Antwort ist angekommen").waitFor();
+      assert.equal(await kind.getByText("Noch nicht abgeschickt!").count(), 0);
       await weiter("Auflösen");
       await kind.getByText("Richtig!").waitFor();
       await weiter("Zwischenstand zeigen"); await weiter("Nächste Frage");

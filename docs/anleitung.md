@@ -17,6 +17,8 @@ Alles zur Bedienung. Installation und erster Start stehen im [README](../README.
 
 **Kein Netz gefunden:** Steht das statt des QR-Codes da, ist der Rechner mit dem Quiz in keinem Netz. Sobald er im WLAN ist, erscheinen Adresse und QR-Code nach ein paar Sekunden von selbst.
 
+**Antwort abschicken:** Bei einer einzigen richtigen Antwort und bei Wahr oder Falsch genügt ein Tippen. Bei mehreren richtigen Antworten, Reihenfolge, Zeitstrahl, Zuordnen, Schätzfragen und eingetippten Antworten gehört am Ende **Antwort abschicken** dazu. Bis dahin steht auf dem Gerät eine gelbe Leiste „Noch nicht abgeschickt!“, danach eine grüne mit „Antwort ist angekommen“. Löst die Lehrkraft vorher auf, zählt eine nicht abgeschickte Antwort nicht.
+
 **Wieder hereinkommen:** Kennt ein Gerät sein Kind nicht mehr, zum Beispiel in einem anderen Browser, gibt das Kind Code und Namen noch einmal ein und tippt auf **Das bin ich, ich war schon dabei**. Auf der Seite der Lehrkraft erscheint dann die Frage, ob sie es hereinlässt. Mit **Hereinlassen** spielt es mit seinen Punkten und Antworten weiter. Kinder mit eigenem Namen aus der Schulapp-Zentrale öffnen das Quiz dort einfach noch einmal.
 
 **Von selbst weiter:** Haben alle verbundenen Geräte geantwortet, löst das Quiz nach 3 Sekunden auf. So lange lässt sich die letzte Antwort noch ändern, es zählt, was abgeschickt ist. Reißt bei einem Gerät die Verbindung ab, wartet das Quiz 10 Sekunden darauf und macht dann ohne es weiter. Der Zwischenstand bleibt 10 Sekunden stehen, danach kommt die nächste Frage. Die Knöpfe zum Weiterschalten gehen trotzdem jederzeit.
