@@ -92,9 +92,14 @@ func (s *Spiel) richtigeStellen(t *Teilnehmer, nr int) []bool {
 		if w == stelleOffen {
 			continue
 		}
-		liegt := s.mischung[nr][w]
-		stellen[i] = f.Antworten[liegt] == f.Antworten[i] ||
-			f.Typ == quiz.TypZeitstrahl && f.Links != nil && f.Links[i] != "" && f.Links[liegt] == f.Links[i]
+		text := f.Antworten[s.mischung[nr][w]]
+		stellen[i] = text == f.Antworten[i]
+		if f.Typ == quiz.TypZeitstrahl && f.Links != nil && f.Links[i] != "" {
+			// Kommt ein Ereignis mehrfach vor, sehen alle gleich aus. Es zählt jede Zeit, zu der es gehört.
+			for x, a := range f.Antworten {
+				stellen[i] = stellen[i] || a == text && f.Links[x] == f.Links[i]
+			}
+		}
 	}
 	return stellen
 }

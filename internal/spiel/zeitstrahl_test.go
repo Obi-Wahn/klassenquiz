@@ -49,3 +49,20 @@ func TestZeitstrahl(t *testing.T) {
 		}
 	}
 }
+
+// Steht ein Ereignis mehrfach da, kann ein Kind die gleichen Texte nicht unterscheiden. Welchen davon es nimmt, ist egal.
+func TestZeitstrahlGleicheTexte(t *testing.T) {
+	f := quiz.Frage{Typ: quiz.TypZeitstrahl, Text: "A", Links: []string{"1896", "2004", "2004"}, Antworten: []string{"Athen", "Athen", "EU"}, ZeitenZeigen: true}
+	s := Neu(&quiz.Quiz{OhneTempo: true, Fragen: []quiz.Frage{f}})
+	kind, _ := s.Beitreten("Kind")
+	s.Weiter()
+	s.mischung[0] = []int{0, 1, 2}
+	for _, wahl := range [][]int{{0, 1, 2}, {1, 0, 2}, {0, 2, 1}, {1, 2, 0}} {
+		if err := s.Antworten(kind, 0, wahl, ""); err != nil || !s.hatRichtig(kind, 0) {
+			t.Error(wahl, err, s.punkte(kind, 0))
+		}
+	}
+	if s.Antworten(kind, 0, []int{2, 0, 1}, ""); s.hatRichtig(kind, 0) {
+		t.Error("EU gehört nicht zu 1896")
+	}
+}
