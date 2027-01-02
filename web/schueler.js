@@ -155,27 +155,45 @@ function fragenkopf(a) {
     el("div", { class: "mit-uhr" }, el("h1", { class: "frage" }, f.text), uhr(f)));
 }
 
+// Der letzte Schritt: gelb, solange etwas nicht abgeschickt ist, grün, sobald es angekommen ist
+function abschickleiste(knopf) {
+  const text = el("p", { class: "status", role: "status" });
+  const leiste = el("div", { class: "abschicken" }, text, knopf);
+  leiste.stand = (art, satz, fehler) => {
+    leiste.className = "abschicken " + art;
+    text.className = fehler ? "fehler" : "status";
+    text.setAttribute("role", fehler ? "alert" : "status");
+    text.replaceChildren(...(fehler ? [fehler] : art === "offen" ? [el("strong", {}, "Noch nicht abgeschickt!"), " " + satz]
+      : art === "da" ? [el("strong", {}, "✓ Antwort ist angekommen."), " " + satz] : [satz]));
+    knopf.disabled = art !== "offen";
+    knopf.hidden = art === "da";
+  };
+  return leiste;
+}
+
 function tippen(a, fehler) {
   const f = a.frage;
   const gesendet = a.eingabe || "";
   const schaetzen = f.typ === "schaetzen";
   const knopf = el("button", { class: "haupt" }, gesendet ? "Änderung abschicken" : "Antwort abschicken");
-  const pruefen = () => { knopf.disabled = !entwurf.trim() || entwurf.trim() === gesendet; };
+  const leiste = abschickleiste(knopf);
+  const pruefen = (meldung) => {
+    const jetzt = entwurf.trim();
+    if (jetzt && jetzt !== gesendet) leiste.stand("offen", gesendet ? "Schick deine Änderung ab." : "Fertig? Dann schick es ab.", meldung);
+    else if (gesendet && jetzt) leiste.stand("da", "Du kannst sie noch ändern." + letzteZaehlt(a), meldung);
+    else leiste.stand("", gesendet ? "Es zählt noch: " + gesendet + (f.einheit ? " " + f.einheit : "") : aufgabe(f), meldung);
+  };
   const feld = el("input", {
     id: "eingabe", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false",
     inputmode: schaetzen ? "decimal" : "text", maxlength: schaetzen ? 20 : 80, value: entwurf,
     "aria-label": schaetzen ? "Deine Schätzung" : "Deine Antwort",
     oninput: () => { entwurf = feld.value; pruefen(); },
   });
-  pruefen();
+  pruefen(fehler);
   zeigen(kopf(a),
     el("section", { class: "frageseite" }, fragenkopf(a), bildZurFrage(f), tonZurFrage(f),
     el("form", { class: "tippen", onsubmit: (e) => { e.preventDefault(); if (!knopf.disabled) abschicken(f.nr, [], entwurf); } },
-      el("div", { class: "eingabe" }, feld, f.einheit && el("span", {}, f.einheit)), knopf),
-    fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
-      : el("p", { class: "status", role: "status" }, gesendet
-        ? "Angekommen: " + gesendet + (f.einheit ? " " + f.einheit : "") + ". Du kannst deine Antwort noch ändern." + letzteZaehlt(a)
-        : aufgabe(f))));
+      el("div", { class: "eingabe" }, feld, f.einheit && el("span", {}, f.einheit)), leiste)));
 }
 
 function ordnen(a, fehler) {
@@ -183,14 +201,14 @@ function ordnen(a, fehler) {
   const gesendet = a.wahl || [];
   const fertig = ordnenFertig(f, auswahl);
   const angekommen = gesendet.length > 0 && gesendet.join() === ordnenWahl(f, auswahl).join();
+  const leiste = abschickleiste(el("button", { class: "haupt", onclick: () => abschicken(f.nr, ordnenWahl(f, auswahl)) }, gesendet.length ? "Änderung abschicken" : "Antwort abschicken"));
+  if (angekommen) leiste.stand("da", "Du kannst sie noch ändern: Tippe an, was nicht passt." + letzteZaehlt(a), fehler);
+  else if (fertig) leiste.stand("offen", gesendet.length ? "Schick deine Änderung ab." : "Passt alles? Dann schick es ab.", fehler);
+  else leiste.stand("", gesendet.length ? "Deine Änderung ist noch nicht abgeschickt." : aufgabe(f), fehler);
   zeigen(kopf(a),
     el("section", { class: "frageseite" }, fragenkopf(a), bildZurFrage(f), tonZurFrage(f),
     ordnenAntwort(f, auswahl, () => zeichnen()),
-    el("button", { class: "haupt", disabled: !fertig || angekommen, onclick: () => abschicken(f.nr, ordnenWahl(f, auswahl)) },
-      gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
-    fehler ? el("p", { class: "fehler", role: "alert" }, fehler)
-      : el("p", { class: "status", role: "status" }, angekommen ? "Antwort ist angekommen. Du kannst sie noch ändern: Tippe an, was nicht passt." + letzteZaehlt(a)
-        : gesendet.length ? "Deine Änderung ist noch nicht abgeschickt." : fertig ? "Passt alles? Dann schick die Antwort ab." : aufgabe(f))));
+    leiste));
 }
 
 function frage(a, fehler) {
@@ -212,14 +230,18 @@ function frage(a, fehler) {
     },
   }, el("span", { class: "marke" }, buchstabe(i)), el("span", { class: "text" }, text,
     gesendet.includes(i) && gewaehlt.includes(i) && el("span", { class: "darunter" }, "✓ gewählt"))));
-  let status = mehrere ? "Hier sind mehrere Antworten richtig." : "Tippe auf deine Antwort.";
-  if (gesendet.length && (!mehrere || unveraendert)) status = "Antwort ist angekommen. Du kannst sie noch ändern." + letzteZaehlt(a);
+  const leiste = mehrere && abschickleiste(el("button", { class: "haupt", onclick: () => abschicken(f.nr, auswahl) }, gesendet.length ? "Änderung abschicken" : "Antwort abschicken"));
+  if (mehrere) {
+    if (unveraendert) leiste.stand("da", "Du kannst sie noch ändern." + letzteZaehlt(a), fehler);
+    else if (auswahl.length) leiste.stand("offen", gesendet.length ? "Schick deine Änderung ab." : "Alle richtigen gewählt? Dann schick es ab.", fehler);
+    else leiste.stand("", gesendet.length ? "Nichts gewählt. Es zählt noch deine abgeschickte Antwort." : "Hier sind mehrere Antworten richtig.", fehler);
+  }
+  let status = "Tippe auf deine Antwort.";
+  if (gesendet.length) status = "Antwort ist angekommen. Du kannst sie noch ändern." + letzteZaehlt(a);
   zeigen(kopf(a),
     el("section", { class: "frageseite" }, fragenkopf(a), bildZurFrage(f), tonZurFrage(f),
     el("div", { class: "antworten n" + f.antworten.length }, knoepfe),
-    mehrere && el("button", { class: "haupt", disabled: !auswahl.length || unveraendert, onclick: () => abschicken(f.nr, auswahl) },
-      gesendet.length ? "Änderung abschicken" : "Antwort abschicken"),
-    fehler ? el("p", { class: "fehler", role: "alert" }, fehler) : el("p", { class: "status", role: "status" }, status)));
+    leiste || (fehler ? el("p", { class: "fehler", role: "alert" }, fehler) : el("p", { class: "status", role: "status" }, status))));
 }
 
 // Für das Tempo zählt die Zeit bis zur letzten Änderung. Bei „am nächsten dran“ zählt Tempo nicht.

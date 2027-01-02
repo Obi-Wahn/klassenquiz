@@ -479,3 +479,14 @@ summary { font-weight: 600; cursor: pointer; }
 .demoangaben p { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 40rem) { .demoleiste .umschalter { width: 100%; } .demoleiste .umschalter button { padding-inline: .4rem; } .demo .fest .haupt { padding-inline: 1.1rem; } }
 @media (min-width: 56rem) { .demobilder:not(.einzeln) { grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); } }
+
+/* Antwort abschicken: Solange etwas offen ist, bleibt die Leiste am unteren Rand sichtbar, auch auf langen Seiten */
+.abschicken { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; margin: .8rem 0 1rem; padding: .8rem 1rem; border: 2px solid var(--rand); border-radius: .9rem; background: var(--flaeche); }
+.abschicken p { flex: 1 1 15rem; margin: 0; }
+.abschicken strong { display: block; font-size: 1.15rem; }
+.abschicken button { flex: 0 1 auto; margin: 0; width: auto; min-height: 3.4rem; padding-inline: 1.8rem; font-size: 1.2rem; }
+.abschicken.offen { position: sticky; bottom: .6rem; z-index: 2; background: var(--warnung); color: var(--warnung-text); border-color: var(--fokus); }
+.abschicken.offen .fehler { color: inherit; }
+.abschicken.da { background: var(--gut-flaeche); border-color: var(--gut); }
+.abschicken.da strong { color: var(--gut); }
+@media (max-width: 40rem) { .abschicken button { flex: 1 1 100%; } }
